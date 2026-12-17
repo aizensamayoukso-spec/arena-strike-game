@@ -1,0 +1,6 @@
+{
+  "name": "Arena Strike",
+  "description": "Original stylized low-poly mobile tactical FPS PWA (Three.js + PeerJS)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
