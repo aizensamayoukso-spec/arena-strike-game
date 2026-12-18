@@ -1,4 +1,4 @@
-const VERSION = '1.0.0';
+const VERSION = '1.0.3';
 const CACHE_NAME = `arena-strike-${VERSION}`;
 
 const ASSETS = [

@@ -2,6 +2,67 @@
 (function () {
   "use strict";
 
+// Bot difficulty settings (edit these numbers to tune bot skill per tier)
+const BOT_DIFFICULTY = {
+  easy: {
+    reactSec: 0.9,         // Delay in seconds before firing after spotting a player
+    missRate: 0.70,        // Base fraction of shots that miss (~70% miss)
+    headshotChance: 0.05,  // Probability a landed hit targets the head (5%)
+    turnSpeedRad: 2.8,     // Max turn speed in radians/sec (no instant snap-turning)
+    damageMult: 0.6,       // Damage multiplier applied to bot shots
+    sightRange: 25,        // Max vision distance in meters (cannot see beyond 25m)
+    burstMin: 2,           // Minimum shots per firing burst
+    burstMax: 3,           // Maximum shots per firing burst
+    burstPauseMin: 0.9,    // Min pause in seconds between bursts
+    burstPauseMax: 1.5,    // Max pause in seconds between bursts
+    aimErrorRad: 0.19,     // Angular miss spread in radians on missed shots
+    moveMissBonus: 0.12,   // Extra miss chance if target is moving
+    strafeMissBonus: 0.08, // Extra miss chance if target is strafing sideways
+    jumpMissBonus: 0.15,   // Extra miss chance if target is airborne/jumping
+    loseTrackChance: 0.22, // Chance/sec to briefly lose focus and reposition
+    loseTrackSec: 1.0,     // Duration of brief focus loss in seconds
+    speedMult: 0.80        // Bot movement speed multiplier
+  },
+  normal: {
+    reactSec: 0.6,         // Delay in seconds before firing after spotting a player
+    missRate: 0.45,        // Base fraction of shots that miss (45% miss)
+    headshotChance: 0.12,  // Probability a landed hit targets the head (12%)
+    turnSpeedRad: 4.2,     // Max turn speed in radians/sec
+    damageMult: 0.8,       // Damage multiplier applied to bot shots
+    sightRange: 42,        // Max vision distance in meters
+    burstMin: 2,           // Minimum shots per firing burst
+    burstMax: 4,           // Maximum shots per firing burst
+    burstPauseMin: 0.6,    // Min pause in seconds between bursts
+    burstPauseMax: 1.1,    // Max pause in seconds between bursts
+    aimErrorRad: 0.14,     // Angular miss spread in radians on missed shots
+    moveMissBonus: 0.10,   // Extra miss chance if target is moving
+    strafeMissBonus: 0.07, // Extra miss chance if target is strafing sideways
+    jumpMissBonus: 0.13,   // Extra miss chance if target is airborne/jumping
+    loseTrackChance: 0.14, // Chance/sec to briefly lose focus
+    loseTrackSec: 0.75,    // Duration of brief focus loss in seconds
+    speedMult: 0.90        // Bot movement speed multiplier
+  },
+  hard: {
+    reactSec: 0.35,        // Delay in seconds before firing after spotting a player
+    missRate: 0.25,        // Base fraction of shots that miss (25% miss)
+    headshotChance: 0.25,  // Probability a landed hit targets the head (25%)
+    turnSpeedRad: 6.2,     // Max turn speed in radians/sec
+    damageMult: 1.0,       // Damage multiplier applied to bot shots
+    sightRange: 60,        // Max vision distance in meters
+    burstMin: 3,           // Minimum shots per firing burst
+    burstMax: 5,           // Maximum shots per firing burst
+    burstPauseMin: 0.35,   // Min pause in seconds between bursts
+    burstPauseMax: 0.75,   // Max pause in seconds between bursts
+    aimErrorRad: 0.09,     // Angular miss spread in radians on missed shots
+    moveMissBonus: 0.08,   // Extra miss chance if target is moving
+    strafeMissBonus: 0.05, // Extra miss chance if target is strafing sideways
+    jumpMissBonus: 0.10,   // Extra miss chance if target is airborne/jumping
+    loseTrackChance: 0.08, // Chance/sec to briefly lose focus
+    loseTrackSec: 0.5,     // Duration of brief focus loss in seconds
+    speedMult: 1.0         // Bot movement speed multiplier
+  }
+};
+
 // ===== src/data/weapons.js =====
 // Single source of truth for all Arena Strike weapons, armor, and economy.
 // All weapon names, models, and stats are original.
@@ -29,7 +90,7 @@ const WEAPON_CATEGORIES = [
 
 const WEAPONS = {
   pop: {
-    id: 'pop', name: 'Pop', category: 'sidearm', slot: 2,
+    id: 'pop', name: 'Classic', category: 'sidearm', slot: 2,
     price: 0, fireMode: 'semi', magSize: 12, reserve: 48,
     damage: { head: 90, body: 26, leg: 21 },
     fireInterval: 0.20, reloadTime: 1.6, moveSpeedMult: 1.0,
@@ -122,7 +183,7 @@ const WEAPONS = {
     id: 'oak', name: 'Oak', category: 'rifle', slot: 1,
     price: 1800, fireMode: 'burst3', magSize: 30, reserve: 90,
     damage: { head: 120, body: 30, leg: 24 },
-    fireInterval: 0.38, burstGap: 0.065, reloadTime: 2.2, moveSpeedMult: 0.91,
+    fireInterval: 0.38, burstGap: 0.065, reloadTime: 2.2, equipTime: 0.8, moveSpeedMult: 0.91,
     penetration: 0.5, scopeZooms: [1.0, 1.35], killBonus: 0,
     spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
     recoil: { pitch: 1.35, yaw: 0.5, recovery: 8 },
@@ -133,7 +194,7 @@ const WEAPONS = {
     id: 'kestrel', name: 'Kestrel', category: 'rifle', slot: 1,
     price: 2100, fireMode: 'auto', magSize: 25, reserve: 75,
     damage: { head: 145, body: 38, leg: 30 },
-    fireInterval: 0.105, reloadTime: 2.3, moveSpeedMult: 0.90,
+    fireInterval: 0.105, reloadTime: 2.3, equipTime: 0.8, moveSpeedMult: 0.90,
     penetration: 0.5, scopeZooms: [1.0, 1.25], killBonus: 0,
     spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
     recoil: { pitch: 1.75, yaw: 0.7, recovery: 7.5 },
@@ -144,18 +205,29 @@ const WEAPONS = {
     id: 'falcon', name: 'Falcon', category: 'rifle', slot: 1,
     price: 2800, fireMode: 'auto', magSize: 30, reserve: 90,
     damage: { head: 140, body: 35, leg: 28 },
-    fireInterval: 0.095, reloadTime: 2.2, moveSpeedMult: 0.91,
+    fireInterval: 0.095, reloadTime: 2.2, equipTime: 0.8, moveSpeedMult: 0.91,
     penetration: 0.5, scopeZooms: [1.0, 1.4], killBonus: 0,
     spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
     recoil: { pitch: 1.3, yaw: 0.45, recovery: 8.5 },
     falloff: { start: 45, end: 90, minMult: 0.88 },
     silhouette: 'rifle_precision'
   },
+  arenful: {
+    id: 'arenful', name: 'Arenful', category: 'rifle', slot: 1,
+    price: 2900, fireMode: 'auto', magSize: 25, reserve: 75,
+    damage: { head: 250, body: 38, leg: 30 },
+    fireInterval: 0.105, reloadTime: 2.3, equipTime: 0.8, moveSpeedMult: 0.90,
+    penetration: 0.5, scopeZooms: [1.0, 1.4], killBonus: 0,
+    spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
+    recoil: { pitch: 1.75, yaw: 0.7, recovery: 7.5 },
+    falloff: { start: 35, end: 75, minMult: 0.8 },
+    silhouette: 'rifle_arenful'
+  },
   longeye: {
     id: 'longeye', name: 'Longeye', category: 'sniper', slot: 1,
     price: 1000, fireMode: 'bolt', magSize: 5, reserve: 20,
     damage: { head: 190, body: 95, leg: 75 },
-    fireInterval: 1.3, reloadTime: 2.5, moveSpeedMult: 0.88,
+    fireInterval: 1.5, reloadTime: 2.5, moveSpeedMult: 0.88,
     penetration: 0.5, scopeZooms: [1.0, 2.5, 4.5], killBonus: 100,
     spread: { still: 0, walk: 0.4, run: 8.0, air: 12.0 },
     recoil: { pitch: 5.0, yaw: 0.6, recovery: 5 },
@@ -166,7 +238,7 @@ const WEAPONS = {
     id: 'skyline', name: 'Skyline', category: 'sniper', slot: 1,
     price: 4300, fireMode: 'bolt', magSize: 5, reserve: 15,
     damage: { head: 250, body: 140, leg: 100 },
-    fireInterval: 1.8, reloadTime: 2.9, moveSpeedMult: 0.80,
+    fireInterval: 1.5, reloadTime: 2.9, moveSpeedMult: 0.80,
     penetration: 0.5, scopeZooms: [1.0, 2.5, 5.0], killBonus: 100,
     spread: { still: 0, walk: 0.4, run: 8.0, air: 12.0 },
     recoil: { pitch: 6.5, yaw: 0.8, recovery: 4.5 },
@@ -177,7 +249,7 @@ const WEAPONS = {
     id: 'vanguard_sniper', name: 'Vanguard SR', category: 'sniper', slot: 1,
     price: 0, modeOnly: 'sniper_shooter', fireMode: 'bolt', magSize: 5, reserve: 999,
     damage: { head: 200, body: 80, leg: 60 },
-    fireInterval: 4.0, reloadTime: 2.2, moveSpeedMult: 0.90,
+    fireInterval: 1.5, reloadTime: 2.2, moveSpeedMult: 0.90,
     penetration: 0.5, scopeZooms: [1.0, 2.5, 5.0], killBonus: 0,
     spread: { still: 0, walk: 0.4, run: 8.0, air: 12.0 },
     recoil: { pitch: 5.2, yaw: 0.5, recovery: 5 },
@@ -189,7 +261,7 @@ const WEAPONS = {
     price: 2800, fireMode: 'auto', magSize: 60, reserve: 120,
     damage: { head: 120, body: 32, leg: 26 },
     fireInterval: 0.09, reloadTime: 3.3, moveSpeedMult: 0.82,
-    penetration: 0.5, scopeZooms: [1.0, 1.2], killBonus: 0,
+    penetration: 0.5, scopeZooms: [1.0], killBonus: 0,
     spread: { still: 0.3, walk: 0.8, run: 5.2, air: 8.5 },
     recoil: { pitch: 1.4, yaw: 0.85, recovery: 6.5 },
     falloff: { start: 30, end: 70, minMult: 0.72 },
@@ -200,7 +272,7 @@ const WEAPONS = {
     price: 3700, fireMode: 'auto', magSize: 100, reserve: 200,
     damage: { head: 125, body: 36, leg: 28 },
     fireInterval: 0.085, reloadTime: 3.8, moveSpeedMult: 0.76,
-    penetration: 0.5, scopeZooms: [1.0, 1.2], killBonus: 0,
+    penetration: 0.5, scopeZooms: [1.0], killBonus: 0,
     spread: { still: 0.25, walk: 0.8, run: 5.5, air: 9.0 },
     recoil: { pitch: 1.35, yaw: 0.8, recovery: 6.5 },
     falloff: { start: 35, end: 78, minMult: 0.76 },
@@ -241,57 +313,11 @@ const MAPS = {
     supportsSeed: false,
     day: { sky: '#6db3f2', ground: '#8b9b74', wall: '#c7b8a1', thin: '#a07855', accent: '#d97706' },
     night: { sky: '#0c152b', ground: '#2a333f', wall: '#475569', thin: '#5b4636', accent: '#f59e0b' }
-  },
-  maze: {
-    id: 'maze',
-    nameKey: 'map_maze',
-    style: 'seeded_grid',
-    size: { x: 54, z: 54 },
-    wallHeight: 3.0,
-    supportsSeed: true,
-    day: { sky: '#7ec8e3', ground: '#64748b', wall: '#cbd5e1', thin: '#94a3b8', accent: '#0284c7' },
-    night: { sky: '#080e1d', ground: '#1e293b', wall: '#334155', thin: '#475569', accent: '#38bdf8' }
-  },
-  open_field: {
-    id: 'open_field',
-    nameKey: 'map_open_field',
-    style: 'open_ramps',
-    size: { x: 84, z: 68 },
-    supportsSeed: false,
-    day: { sky: '#87ceeb', ground: '#789c59', wall: '#6b7280', thin: '#9ca3af', accent: '#eab308' },
-    night: { sky: '#0a1124', ground: '#243326', wall: '#374151', thin: '#4b5563', accent: '#facc15' }
-  },
-  warehouse: {
-    id: 'warehouse',
-    nameKey: 'map_warehouse',
-    style: 'crates_catwalks',
-    size: { x: 60, z: 46 },
-    supportsSeed: false,
-    day: { sky: '#94a3b8', ground: '#52525b', wall: '#71717a', thin: '#b45309', accent: '#f97316' },
-    night: { sky: '#090d16', ground: '#27272a', wall: '#3f3f46', thin: '#78350f', accent: '#fb923c' }
-  },
-  rooftops: {
-    id: 'rooftops',
-    nameKey: 'map_rooftops',
-    style: 'platforms_ramps',
-    size: { x: 62, z: 50 },
-    supportsSeed: false,
-    day: { sky: '#60a5fa', ground: '#94a3b8', wall: '#475569', thin: '#cbd5e1', accent: '#ef4444' },
-    night: { sky: '#050814', ground: '#1e293b', wall: '#334155', thin: '#475569', accent: '#f43f5e' }
-  },
-  canyon: {
-    id: 'canyon',
-    nameKey: 'map_canyon',
-    style: 'long_lanes_rock',
-    size: { x: 76, z: 52 },
-    supportsSeed: false,
-    day: { sky: '#f59e0b', ground: '#b4693e', wall: '#8c4a27', thin: '#a86f4c', accent: '#fde047' },
-    night: { sky: '#111024', ground: '#3b241a', wall: '#4f2f21', thin: '#6b4431', accent: '#fbbf24' }
   }
 };
 
 function getMapList() {
-  return Object.values(MAPS);
+  return [MAPS.yard];
 }
 
 // ===== src/data/ranks.js =====
@@ -382,23 +408,10 @@ function renderRankBadgeSvg(rankInfo, size = 32) {
 }
 
 // ===== src/data/skins.js =====
-// Original weapon skins, weapon accessories, and character customization catalogs.
-// Everything cosmetic is free and auto-saved.
+// Default matte black weapon finish (no flashy skins for now) + weapon accessories & character catalog.
 
 const SKIN_PRESETS = [
-  { id: 'default_black', name: 'Matte Black', base: '#111114', accent: '#3f3f46', pattern: 'solid', finish: 'matte', effect: 'none', rarity: '#94a3b8' },
-  { id: 'candy_pop', name: 'Candy Pop', base: '#ec4899', accent: '#38bdf8', pattern: 'stripes', finish: 'glossy', effect: 'none', rarity: '#f472b6' },
-  { id: 'neon_grid', name: 'Neon Grid', base: '#0f172a', accent: '#22d3ee', pattern: 'grid', finish: 'glossy', effect: 'pulse', rarity: '#22d3ee' },
-  { id: 'ice_crystal', name: 'Ice Crystal', base: '#bae6fd', accent: '#ffffff', pattern: 'shards', finish: 'glossy', effect: 'shimmer', rarity: '#38bdf8' },
-  { id: 'lava_flow', name: 'Lava Flow', base: '#1c1917', accent: '#f97316', pattern: 'cracks', finish: 'matte', effect: 'lava', rarity: '#fb923c' },
-  { id: 'sakura_petals', name: 'Sakura Petals', base: '#fbcfe8', accent: '#be185d', pattern: 'petals', finish: 'matte', effect: 'none', rarity: '#f9a8d4' },
-  { id: 'galaxy', name: 'Galaxy', base: '#1e1b4b', accent: '#a855f7', pattern: 'stars', finish: 'glossy', effect: 'shimmer', rarity: '#c084fc' },
-  { id: 'golden_royale', name: 'Golden Royale', base: '#ca8a04', accent: '#fef08a', pattern: 'trim', finish: 'metallic', effect: 'shimmer', rarity: '#facc15' },
-  { id: 'forest_camo', name: 'Forest Camo', base: '#365314', accent: '#65a30d', pattern: 'camo', finish: 'matte', effect: 'none', rarity: '#84cc16' },
-  { id: 'ocean_wave', name: 'Ocean Wave', base: '#0369a1', accent: '#67e8f9', pattern: 'waves', finish: 'glossy', effect: 'none', rarity: '#38bdf8' },
-  { id: 'pixel_block', name: 'Pixel Block', base: '#334155', accent: '#22c55e', pattern: 'pixel', finish: 'matte', effect: 'none', rarity: '#4ade80' },
-  { id: 'glitch', name: 'Glitch', base: '#18181b', accent: '#f43f5e', pattern: 'glitch', finish: 'metallic', effect: 'glitch', rarity: '#fb7185' },
-  { id: 'steampunk_brass', name: 'Steampunk Brass', base: '#78350f', accent: '#d97706', pattern: 'rivets', finish: 'metallic', effect: 'none', rarity: '#f59e0b' }
+  { id: 'default_black', name: 'Matte Black', base: '#111114', accent: '#3f3f46', pattern: 'solid', finish: 'matte', effect: 'none', rarity: '#94a3b8' }
 ];
 
 const ACCESSORY_OPTIONS = {
@@ -436,12 +449,12 @@ const KILL_MARKER_SOUNDS = ['crisp', 'chime', 'synth', 'heavy', 'bell'];
 function getWeaponConfig(save, weaponId) {
   const existing = (save.weaponConfigs && save.weaponConfigs[weaponId]) || {};
   return {
-    skinId: existing.skinId || 'default_black',
-    customBase: existing.customBase || '#111114',
-    customAccent: existing.customAccent || '#f59e0b',
-    pattern: existing.pattern || 'solid',
-    finish: existing.finish || 'matte',
-    useCustom: Boolean(existing.useCustom),
+    skinId: 'default_black',
+    customBase: '#111114',
+    customAccent: weaponId === 'arenful' ? '#f97316' : '#3f3f46',
+    pattern: 'solid',
+    finish: 'matte',
+    useCustom: false,
     sight: existing.sight || 'iron',
     barrel: existing.barrel || 'standard',
     magazine: existing.magazine || 'standard',
@@ -470,7 +483,7 @@ const TIPS = [
   { en: 'Buy armor in the first rounds.', ar: 'اشترِ درعًا في الجولات الأولى.' },
   { en: 'Some shots can go through thin walls.', ar: 'بعض الطلقات تخترق الجدران الرقيقة.' },
   { en: 'Check Stats any time with the small button.', ar: 'تحقق من الإحصائيات في أي وقت عبر الزر الصغير.' },
-  { en: 'Try the Maze map for close fights.', ar: 'جرّب خريطة المتاهة للمواجهات القريبة.' },
+  { en: 'Hold Yard lanes from cover and watch mid angles.', ar: 'سيطر على ممرات الساحة من خلف الساتر وراقب المنتصف.' },
   { en: 'Invite a friend with a private room code.', ar: 'ادعُ صديقًا باستخدام رمز غرفة خاصة.' },
   { en: 'A streak gives bonus HP for a few seconds.', ar: 'سلسلة القتل تمنحك صحة إضافية لبضع ثوانٍ.' },
   { en: 'Walk (hold) to stay silent and accurate.', ar: 'امشِ ببطء (اضغط مطولًا) لتبقى صامتًا ودقيقًا.' }
@@ -537,16 +550,49 @@ const STRINGS = {
     oneshot_toggle: 'ONE SHOT Mode',
     solo_queue: 'Find Match',
     create_room: 'Invite Friend (Private)',
-    join_room: 'Join with Code',
-    enter_code: '6-char room code',
+    join_room: 'Join',
+    enter_code: 'Room or friend code',
     start_match: 'Start Match',
-    practice_bots: 'Practice (bots)',
-    waiting_players: 'No players in the queue yet. Wait for someone, or invite a friend.',
-    online_unavail: 'Online unavailable. Check connection or practice offline.',
+    practice_bots: 'Play with bots',
+    waiting_players: 'Waiting for players. Share the code or play with bots.',
+    online_unavail: 'Connection failed. Check your internet or play with bots.',
     retry: 'Retry',
-    share_code: 'Share Code',
+    share_code: 'SHARE',
+    copy_code: 'COPY',
+    copied_code: 'Copied!',
     lobby_title: 'Match Lobby',
     starting_in: 'Starting in',
+    // Party, Server Browser & Create Server
+    create_party: 'Create Party',
+    open_party: 'Open Party',
+    party_lobby: 'Party Lobby',
+    party_code_label: 'Party Code',
+    lobby_code_label: 'Lobby Code',
+    party_members: 'Party Members',
+    party_leader: 'Leader',
+    party_private: 'Private Match (Party)',
+    party_public: 'Public Queue Together',
+    party_leave: 'Leave Party',
+    party_wait_leader: 'Waiting for party leader to start...',
+    party_full: 'Party is full (max 5 players).',
+    party_disbanded: 'Party leader left the party.',
+    find_server: 'Find Server',
+    create_server: 'Create Server',
+    server_browser_title: 'Public Servers',
+    server_name: 'Server Name',
+    visibility_label: 'Visibility',
+    vis_public: 'Public',
+    vis_private: 'Private',
+    max_players: 'Max Players',
+    create_btn: 'Create',
+    refresh: 'Refresh',
+    searching_servers: 'Searching public servers...',
+    no_servers_found: 'No public servers found right now.',
+    room_not_found: 'Room or friend not found. Check the code.',
+    room_full: 'This room is full.',
+    joining_label: 'Connecting...',
+    players_label: 'Players',
+    host_wait_hint: 'Press Start Match whenever your lobby is ready.',
     // HUD & Gameplay
     hud_reload_warn: 'Reload!',
     hud_keep_moving: 'Keep moving!',
@@ -576,11 +622,14 @@ const STRINGS = {
     char_title: 'Character Creator',
     char_random: 'Random Look',
     weapons_title: 'Weapons Armory',
-    tab_skin: 'Skin',
+    tab_skin: 'Finish',
     tab_acc: 'Accessory',
     tab_wset: 'Settings',
     inspect_btn: 'Inspect',
     test_marker: 'Test Marker',
+    skin_default_only: 'Matte Black (Default) — No extra skins enabled right now.',
+    banner_ace: 'ACE',
+    banner_flawless: 'FLAWLESS',
     // Settings
     settings_title: 'Settings',
     settings_nick: 'Nickname',
@@ -599,8 +648,7 @@ const STRINGS = {
     rank_stone: 'Stone', rank_copper: 'Copper', rank_silver: 'Silver',
     rank_gold: 'Gold', rank_crystal: 'Crystal', rank_sapphire: 'Sapphire',
     rank_mythic: 'Mythic', rank_legend: 'Legend', rank_apex: 'Apex',
-    map_yard: 'Yard', map_maze: 'Maze', map_open_field: 'Open Field',
-    map_warehouse: 'Warehouse', map_rooftops: 'Rooftops', map_canyon: 'Canyon'
+    map_yard: 'Yard'
   },
   ar: {
     original_tag: 'لعبة تصويب تكتيكية أصلية',
@@ -661,16 +709,48 @@ const STRINGS = {
     oneshot_toggle: 'وضع طلقة واحدة',
     solo_queue: 'بحث عن مباراة',
     create_room: 'دعوة صديق (غرفة خاصة)',
-    join_room: 'دخول برمز',
-    enter_code: 'رمز من 6 أحرف',
+    join_room: 'دخول',
+    enter_code: 'رمز الغرفة أو الصديق',
     start_match: 'بدء المباراة',
-    practice_bots: 'تدريب (بوتات)',
-    waiting_players: 'لا يوجد لاعبون في الطابور بعد. انتظر لاعبًا أو ادعُ صديقًا.',
-    online_unavail: 'الاتصال غير متاح. تحقق من الشبكة أو تدرّب أوفلاين.',
+    practice_bots: 'العب مع البوتات',
+    waiting_players: 'بانتظار اللاعبين. شارك الرمز أو العب مع البوتات.',
+    online_unavail: 'فشل الاتصال. تحقق من الشبكة أو العب مع البوتات.',
     retry: 'إعادة المحاولة',
-    share_code: 'مشاركة الرمز',
+    share_code: 'مشاركة',
+    copy_code: 'نسخ',
+    copied_code: 'تم النسخ!',
     lobby_title: 'غرفة الانتظار',
     starting_in: 'تبدأ خلال',
+    create_party: 'إنشاء مجموعة',
+    open_party: 'فتح المجموعة',
+    party_lobby: 'لوحة المجموعة',
+    party_code_label: 'رمز المجموعة',
+    lobby_code_label: 'رمز الغرفة',
+    party_members: 'أعضاء المجموعة',
+    party_leader: 'القائد',
+    party_private: 'مباراة خاصة (للمجموعة)',
+    party_public: 'طابور عام معًا',
+    party_leave: 'مغادرة المجموعة',
+    party_wait_leader: 'بانتظار قائد المجموعة لبدء اللعب...',
+    party_full: 'المجموعة ممتلئة (الحد الأقصى 5).',
+    party_disbanded: 'غادر قائد المجموعة.',
+    find_server: 'البحث عن سيرفر',
+    create_server: 'إنشاء سيرفر',
+    server_browser_title: 'السيرفرات العامة',
+    server_name: 'اسم السيرفر',
+    visibility_label: 'الخصوصية',
+    vis_public: 'عام',
+    vis_private: 'خاص',
+    max_players: 'أقصى عدد لاعبين',
+    create_btn: 'إنشاء',
+    refresh: 'تحديث',
+    searching_servers: 'جاري البحث عن السيرفرات العامة...',
+    no_servers_found: 'لا توجد سيرفرات عامة حاليًا.',
+    room_not_found: 'لم يتم العثور على الغرفة أو الصديق. تحقق من الرمز.',
+    room_full: 'هذه الغرفة ممتلئة.',
+    joining_label: 'جاري الاتصال...',
+    players_label: 'اللاعبون',
+    host_wait_hint: 'اضغط بدء المباراة عندما تصبح الغرفة جاهزة.',
     hud_reload_warn: 'أعد التلقيم!',
     hud_keep_moving: 'واصل الحركة!',
     hud_buy_phase: 'مرحلة الشراء',
@@ -703,6 +783,9 @@ const STRINGS = {
     tab_wset: 'الإعدادات',
     inspect_btn: 'فحص السلاح',
     test_marker: 'تجربة المؤشر',
+    skin_default_only: 'الأسود المطفي (الافتراضي) — بدون ألوان إضافية حاليًا.',
+    banner_ace: 'إيس (ACE)',
+    banner_flawless: 'جولة مثالية (FLAWLESS)',
     settings_title: 'الإعدادات',
     settings_nick: 'الاسم',
     settings_theme: 'المظهر',
@@ -719,8 +802,7 @@ const STRINGS = {
     rank_stone: 'حجري', rank_copper: 'نحاسي', rank_silver: 'فضي',
     rank_gold: 'ذهبي', rank_crystal: 'كريستال', rank_sapphire: 'ياقوت',
     rank_mythic: 'أسطوري', rank_legend: 'خرافي', rank_apex: 'القمة',
-    map_yard: 'الساحة', map_maze: 'المتاهة', map_open_field: 'الحقل المفتوح',
-    map_warehouse: 'المستودع', map_rooftops: 'الأسطح', map_canyon: 'الوادي'
+    map_yard: 'الساحة'
   }
 };
 
@@ -1128,42 +1210,117 @@ class AudioEngine {
     osc.stop(now + 0.03);
   }
 
-  playShot(category = 'rifle', dist = 0, pan = 0, muffled = false) {
+  playShot(weaponIdOrCat = 'rifle', dist = 0, pan = 0, muffled = false) {
     if (!this.canSpawnVoice() || !this.noiseBuf) return;
-    const atten = dist <= 1 ? 1 : Math.max(0, 1 - dist / 65);
-    const vol = 0.28 * this.vols.master * this.vols.effects * atten;
-    if (vol <= 0.004) return;
+    const atten = dist <= 1 ? 1 : Math.max(0, Math.pow(Math.max(0, 1 - dist / 65), 1.35));
+    const baseVol = 0.28 * this.vols.master * this.vols.effects * atten;
+    if (baseVol <= 0.004) return;
 
+    const PROFILES = {
+      // Sidearms (pistols)
+      sidearm: { dur: 0.13, rate: 1.15, freq: 1150, q: 1.2, oscType: 'triangle', fStart: 250, fEnd: 62, oscDur: 0.075, oscGain: 0.7, gain: 0.88 },
+      pop:     { dur: 0.12, rate: 1.22, freq: 1280, q: 1.3, oscType: 'triangle', fStart: 270, fEnd: 68, oscDur: 0.07, oscGain: 0.65, gain: 0.85 },
+      blink:   { dur: 0.10, rate: 1.45, freq: 1520, q: 1.5, oscType: 'sine',     fStart: 310, fEnd: 85, oscDur: 0.06, oscGain: 0.55, gain: 0.78 },
+      hornet:  { dur: 0.11, rate: 1.35, freq: 1400, q: 1.4, oscType: 'triangle', fStart: 290, fEnd: 74, oscDur: 0.065, oscGain: 0.6, gain: 0.82 },
+      thunder: { dur: 0.24, rate: 0.78, freq: 680,  q: 0.9, oscType: 'sawtooth', fStart: 195, fEnd: 42, oscDur: 0.14, oscGain: 0.9, gain: 1.12 },
+      // SMGs
+      smg:     { dur: 0.10, rate: 1.42, freq: 1480, q: 1.3, oscType: 'triangle', fStart: 300, fEnd: 80, oscDur: 0.05, oscGain: 0.55, gain: 0.78 },
+      zip:     { dur: 0.09, rate: 1.55, freq: 1620, q: 1.4, oscType: 'triangle', fStart: 325, fEnd: 92, oscDur: 0.045, oscGain: 0.5, gain: 0.74 },
+      buzz:    { dur: 0.105,rate: 1.32, freq: 1340, q: 1.25,oscType: 'sawtooth', fStart: 265, fEnd: 70, oscDur: 0.055, oscGain: 0.58, gain: 0.82 },
+      // Shotguns
+      shotgun: { dur: 0.28, rate: 0.70, freq: 480,  q: 0.7, oscType: 'sine',     fStart: 155, fEnd: 34, oscDur: 0.16, oscGain: 1.0, gain: 1.15 },
+      boom:    { dur: 0.30, rate: 0.66, freq: 440,  q: 0.65,oscType: 'sine',     fStart: 145, fEnd: 30, oscDur: 0.18, oscGain: 1.05, gain: 1.18 },
+      pump:    { dur: 0.24, rate: 0.76, freq: 560,  q: 0.75,oscType: 'triangle', fStart: 175, fEnd: 38, oscDur: 0.14, oscGain: 0.92, gain: 1.08 },
+      // Rifles
+      rifle:   { dur: 0.16, rate: 1.04, freq: 960,  q: 1.0, oscType: 'sawtooth', fStart: 215, fEnd: 52, oscDur: 0.09, oscGain: 0.72, gain: 0.95 },
+      oak:     { dur: 0.145,rate: 1.12, freq: 1080, q: 1.1, oscType: 'triangle', fStart: 235, fEnd: 58, oscDur: 0.08, oscGain: 0.68, gain: 0.92 },
+      kestrel: { dur: 0.18, rate: 0.92, freq: 820,  q: 0.95,oscType: 'sawtooth', fStart: 190, fEnd: 46, oscDur: 0.10, oscGain: 0.80, gain: 1.02 },
+      falcon:  { dur: 0.155,rate: 1.08, freq: 1020, q: 1.1, oscType: 'triangle', fStart: 225, fEnd: 55, oscDur: 0.085, oscGain: 0.72, gain: 0.96 },
+      arenful: { dur: 0.185,rate: 0.96, freq: 890,  q: 1.08,oscType: 'sawtooth', fStart: 205, fEnd: 44, oscDur: 0.115, oscGain: 0.88, gain: 1.08 },
+      // Snipers
+      sniper:  { dur: 0.36, rate: 0.64, freq: 380,  q: 0.65,oscType: 'sawtooth', fStart: 140, fEnd: 28, oscDur: 0.20, oscGain: 1.05, gain: 1.22 },
+      longeye: { dur: 0.32, rate: 0.70, freq: 440,  q: 0.7, oscType: 'sawtooth', fStart: 158, fEnd: 34, oscDur: 0.17, oscGain: 0.98, gain: 1.15 },
+      skyline: { dur: 0.40, rate: 0.56, freq: 340,  q: 0.6, oscType: 'sawtooth', fStart: 125, fEnd: 24, oscDur: 0.22, oscGain: 1.12, gain: 1.25 },
+      vanguard_sniper: { dur: 0.36, rate: 0.62, freq: 390, q: 0.65, oscType: 'sawtooth', fStart: 142, fEnd: 29, oscDur: 0.20, oscGain: 1.05, gain: 1.20 },
+      // Machine guns
+      mg:      { dur: 0.17, rate: 0.88, freq: 720,  q: 0.85,oscType: 'square',   fStart: 175, fEnd: 44, oscDur: 0.095, oscGain: 0.78, gain: 0.98 },
+      rumble:  { dur: 0.165,rate: 0.92, freq: 760,  q: 0.9, oscType: 'square',   fStart: 182, fEnd: 46, oscDur: 0.09, oscGain: 0.75, gain: 0.96 },
+      tank:    { dur: 0.19, rate: 0.82, freq: 640,  q: 0.8, oscType: 'sawtooth', fStart: 158, fEnd: 38, oscDur: 0.11, oscGain: 0.85, gain: 1.04 },
+      // Melee / Knife slash
+      melee:        { isMelee: true, dur: 0.13, freq: 2100, fStart: 1400, fEnd: 520, gain: 0.65 },
+      trusty_blade: { isMelee: true, dur: 0.13, freq: 2100, fStart: 1400, fEnd: 520, gain: 0.65 }
+    };
+
+    const p = PROFILES[weaponIdOrCat] || PROFILES.rifle;
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const jit = 0.9 + Math.random() * 0.2;
-    const dur = category === 'sniper' ? 0.34 : category === 'shotgun' ? 0.26 : category === 'sidearm' ? 0.13 : 0.16;
+    const jit = 0.93 + Math.random() * 0.14;
+    const vol = Math.min(0.42, baseVol * (p.gain || 1));
 
-    // Noise burst layer
+    if (p.isMelee) {
+      // Air whoosh + light metallic blade ring
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.playbackRate.value = 1.65 * jit;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.8;
+      bp.frequency.setValueAtTime(p.freq * jit, now);
+      bp.frequency.exponentialRampToValueAtTime(680, now + p.dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
+      src.connect(bp);
+      bp.connect(g);
+      this.connectChain(g, pan, muffled);
+
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.fStart * jit, now);
+      osc.frequency.exponentialRampToValueAtTime(p.fEnd, now + 0.09);
+      og.gain.setValueAtTime(vol * 0.28, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      osc.connect(og);
+      this.connectChain(og, pan, muffled);
+
+      this.activeVoices += 2;
+      src.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+      osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+      src.start(now);
+      src.stop(now + p.dur + 0.01);
+      osc.start(now);
+      osc.stop(now + 0.1);
+      return;
+    }
+
+    // Gun noise burst layer
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf;
-    src.playbackRate.value = (category === 'sniper' ? 0.72 : category === 'smg' ? 1.3 : 1.0) * jit;
+    src.playbackRate.value = p.rate * jit;
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = (category === 'sniper' ? 420 : category === 'shotgun' ? 520 : 950) * jit;
+    bp.Q.value = p.q;
+    bp.frequency.value = p.freq * jit;
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    g.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
 
     src.connect(bp);
     bp.connect(g);
     this.connectChain(g, pan, muffled);
 
-    // Low punch layer
+    // Body punch oscillator layer
     const osc = ctx.createOscillator();
     const og = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime((category === 'sniper' ? 150 : 210) * jit, now);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.09);
-    og.gain.setValueAtTime(vol * 0.75, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    osc.type = p.oscType || 'sine';
+    osc.frequency.setValueAtTime(p.fStart * jit, now);
+    osc.frequency.exponentialRampToValueAtTime(p.fEnd, now + p.oscDur);
+    og.gain.setValueAtTime(vol * p.oscGain, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + p.oscDur + 0.005);
     osc.connect(og);
     this.connectChain(og, pan, muffled);
 
@@ -1171,14 +1328,112 @@ class AudioEngine {
     src.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
     osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
     src.start(now);
-    src.stop(now + dur + 0.01);
+    src.stop(now + p.dur + 0.01);
     osc.start(now);
-    osc.stop(now + 0.1);
+    osc.stop(now + p.oscDur + 0.015);
   }
 
-  playReload() {
-    this.playClick(0.75);
-    setTimeout(() => this.playClick(1.25), 220);
+  playSwitch() {
+    if (!this.canSpawnVoice()) return;
+    const v = 0.12 * this.vols.master * this.vols.effects;
+    if (v <= 0.001) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.setValueAtTime(980, now + 0.035);
+    g.gain.setValueAtTime(v, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    this.activeVoices++;
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  playReload(weaponId = 'rifle') {
+    if (!this.canSpawnVoice()) return;
+    const v = 0.12 * this.vols.master * this.vols.effects;
+    if (v <= 0.001) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    if (weaponId === 'arenful') {
+      // Arenful distinct mechanical mag-out, lock-in & bolt rack
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.setValueAtTime(580, now + 0.12);
+      osc.frequency.setValueAtTime(860, now + 0.24);
+      g.gain.setValueAtTime(v * 0.95, now);
+      g.gain.setValueAtTime(v * 0.08, now + 0.07);
+      g.gain.setValueAtTime(v * 1.15, now + 0.12);
+      g.gain.setValueAtTime(v * 0.10, now + 0.18);
+      g.gain.setValueAtTime(v * 1.25, now + 0.24);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      this.activeVoices++;
+      osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+      osc.start(now);
+      osc.stop(now + 0.35);
+      return;
+    }
+    const isSniper = weaponId === 'skyline' || weaponId === 'longeye' || weaponId === 'vanguard_sniper';
+    osc.type = isSniper ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isSniper ? 260 : 380, now);
+    osc.frequency.setValueAtTime(isSniper ? 520 : 720, now + 0.19);
+    g.gain.setValueAtTime(v, now);
+    g.gain.setValueAtTime(v * 0.1, now + 0.06);
+    g.gain.setValueAtTime(v * 1.15, now + 0.19);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    this.activeVoices++;
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
+  playWeaponKill(weaponId = 'rifle', isHeadshot = false) {
+    if (!this.canSpawnVoice()) return;
+    const v = 0.19 * this.vols.master * this.vols.effects;
+    if (v <= 0.002) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    if (weaponId === 'arenful') {
+      // Arenful distinct two-note rising tactical kill chime
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isHeadshot ? 660 : 540, now);
+      osc.frequency.setValueAtTime(isHeadshot ? 990 : 810, now + 0.07);
+      g.gain.setValueAtTime(v * 1.15, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      this.activeVoices++;
+      osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+      osc.start(now);
+      osc.stop(now + 0.25);
+      return;
+    }
+    if (weaponId === 'skyline') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(290, now);
+      osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+      g.gain.setValueAtTime(v * 1.1, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      this.activeVoices++;
+      osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
   }
 
   playHit(headshot = false, wallbang = false) {
@@ -1698,6 +1953,39 @@ function buildWeaponMesh(THREE, weapon, skinCfg = null) {
     add(new THREE.BoxGeometry(0.055, 0.11, 0.22), matDark, 0, -0.01, -0.24);
     add(new THREE.BoxGeometry(0.025, 0.05, 0.16), matEdge, 0, 0.10, 0.14); // carry handle
     if (heavy) add(new THREE.BoxGeometry(0.12, 0.03, 0.18), matDark, 0, -0.05, 0.42);
+  } else if (sil === 'rifle_arenful') {
+    // Arenful: original matte black assault rifle, thin orange accent, long barrel, slightly curved mag
+    const matOrange = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.42, metalness: 0.3 });
+    add(new THREE.BoxGeometry(0.062, 0.105, 0.42), matPrimary, 0, 0.008, 0.08);
+    add(new THREE.BoxGeometry(0.052, 0.072, 0.28), matPrimary, 0, 0.015, 0.39);
+    // Thin orange accent lines on upper receiver & fore-end
+    add(new THREE.BoxGeometry(0.065, 0.009, 0.34), matOrange, 0, 0.048, 0.16);
+    add(new THREE.BoxGeometry(0.022, 0.010, 0.22), matOrange, 0, 0.066, 0.12);
+    // Long barrel + tactical flash hider
+    add(new THREE.CylinderGeometry(0.014, 0.015, 0.38, 6), matDark, 0, 0.024, 0.67, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.019, 0.019, 0.06, 6), matDark, 0, 0.024, 0.86, Math.PI / 2);
+    // Charging handle (animated on reload rack)
+    add(new THREE.BoxGeometry(0.036, 0.016, 0.032), matOrange, -0.042, 0.042, 0.02, 0, 0, 0, 'bolt');
+    // Slightly curved multi-segment magazine group
+    const magGrp = new THREE.Group();
+    magGrp.name = 'mag';
+    magGrp.position.set(0, -0.045, 0.13);
+    const mTop = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.095, 0.066), matDark);
+    mTop.position.set(0, -0.04, 0.005);
+    mTop.rotation.x = 0.14;
+    const mBot = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.10, 0.064), matPrimary);
+    mBot.position.set(0, -0.12, 0.030);
+    mBot.rotation.x = 0.36;
+    const mTip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.014, 0.066), matOrange);
+    mTip.position.set(0, -0.168, 0.048);
+    mTip.rotation.x = 0.36;
+    magGrp.add(mTop, mBot, mTip);
+    root.add(magGrp);
+    // Stock, pistol grip, iron sights
+    add(new THREE.BoxGeometry(0.042, 0.10, 0.24), matDark, 0, -0.014, -0.22);
+    add(new THREE.BoxGeometry(0.034, 0.095, 0.046), matDark, 0, -0.082, -0.05, 0.24, 0, 0);
+    add(new THREE.BoxGeometry(0.018, 0.022, 0.04), matDark, 0, 0.072, -0.06);
+    add(new THREE.BoxGeometry(0.014, 0.022, 0.025), matOrange, 0, 0.072, 0.48);
   } else {
     // Rifles (Oak, Kestrel, Falcon)
     const longBarrel = sil === 'rifle_precision';
@@ -1904,6 +2192,16 @@ class FirstPersonRig {
     this.boltT = 0;
     this.scopeBlend = 0;
     this.sideOffset = 0.24;
+    this.airPitch = 0;
+    this.landDip = 0;
+    this.swayX = 0;
+    this.swayY = 0;
+    this.magMesh = null;
+    this.magRestY = 0;
+    this.magRestZ = 0;
+    this.magRestRotX = 0;
+    this.boltMesh = null;
+    this.boltRestZ = 0;
 
     this.buildHands();
     this.root.add(this.weaponPivot);
@@ -1944,9 +2242,20 @@ class FirstPersonRig {
     this.weaponMesh.position.set(0, -0.01, -0.22);
     this.weaponPivot.add(this.weaponMesh);
 
+    this.magMesh = this.weaponMesh.getObjectByName('mag') || null;
+    if (this.magMesh) {
+      this.magRestY = this.magMesh.position.y;
+      this.magRestZ = this.magMesh.position.z;
+      this.magRestRotX = this.magMesh.rotation.x;
+    }
+    this.boltMesh = this.weaponMesh.getObjectByName('bolt') || null;
+    if (this.boltMesh) {
+      this.boltRestZ = this.boltMesh.position.z;
+    }
+
     const pos = weaponCfg?.viewModelPos || 'right';
     this.sideOffset = pos === 'left' ? -0.24 : pos === 'center' ? 0.0 : 0.24;
-    this.swapT = 0.3; // Quick 0.3s swap animation
+    this.swapT = 0.12; // Snappy <0.25s swap animation
     this.reloadT = 0;
     this.inspectT = 0;
   }
@@ -1962,6 +2271,10 @@ class FirstPersonRig {
     this.reloadT = this.reloadDur;
   }
 
+  triggerLand(amount = 0.065) {
+    this.landDip = Math.max(this.landDip, amount);
+  }
+
   triggerInspect() {
     this.inspectT = 1.1;
   }
@@ -1970,9 +2283,9 @@ class FirstPersonRig {
     this.slashT = 0.38;
   }
 
-  update(dt, moveSpeed, scoped) {
+  update(dt, moveSpeed, scoped, grounded = true, vy = 0, lookDX = 0, lookDY = 0) {
     this.bobT += dt * (moveSpeed > 0.4 ? 10 : 2.2);
-    const amp = moveSpeed > 0.4 ? 0.014 : 0.003;
+    const amp = !grounded ? 0.002 : moveSpeed > 0.4 ? 0.014 : 0.003;
 
     this.recoilZ = Math.max(0, this.recoilZ - dt * 0.45);
     this.recoilPitch = Math.max(0, this.recoilPitch - dt * 0.8);
@@ -1982,32 +2295,61 @@ class FirstPersonRig {
     if (this.slashT > 0) this.slashT = Math.max(0, this.slashT - dt);
     if (this.boltT > 0) this.boltT = Math.max(0, this.boltT - dt);
 
+    // Weapon sway from camera look delta
+    const sxTarget = Math.max(-0.045, Math.min(0.045, -lookDX * 0.0012));
+    const syTarget = Math.max(-0.035, Math.min(0.035, -lookDY * 0.0010));
+    this.swayX += (sxTarget - this.swayX) * Math.min(1, dt * 10);
+    this.swayY += (syTarget - this.swayY) * Math.min(1, dt * 10);
+
+    // Jump/airborne pitch + landing dip
+    const targetAir = grounded ? 0 : Math.max(-0.14, Math.min(0.16, -vy * 0.025));
+    this.airPitch += (targetAir - this.airPitch) * Math.min(1, dt * 9);
+    this.landDip = Math.max(0, this.landDip - dt * 0.28);
+
     const targetScope = scoped ? 1 : 0;
     this.scopeBlend += (targetScope - this.scopeBlend) * Math.min(1, dt * 14);
     this.root.visible = this.scopeBlend < 0.85;
 
-    const baseX = this.sideOffset * (1 - this.scopeBlend);
-    const baseY = -0.22 - (this.swapT / 0.3) * 0.22;
+    const baseX = this.sideOffset * (1 - this.scopeBlend) + this.swayX * (1 - this.scopeBlend);
+    const baseY = -0.22 - (this.swapT / 0.12) * 0.16 - this.landDip + (grounded ? 0 : -this.airPitch * 0.18) + this.swayY * (1 - this.scopeBlend);
     const baseZ = -0.34 + this.recoilZ;
 
-    let rotX = this.recoilPitch;
-    let rotY = 0;
-    let rotZ = 0;
+    let rotX = this.recoilPitch + this.airPitch;
+    let rotY = -this.swayX * 1.4;
+    let rotZ = -this.swayX * 0.8;
 
-    // Reload animation: off-hand drops & inserts mag, weapon tilts
+    // Code-made reload animation: drop & reinsert magazine + rack charging handle
     if (this.reloadT > 0) {
-      const p = Math.sin((1 - this.reloadT / this.reloadDur) * Math.PI);
-      rotX -= p * 0.35;
-      rotZ += p * 0.25;
-      this.leftArm.position.y = -0.09 - p * 0.14;
-      this.leftArm.position.z = 0.06 + p * 0.08;
+      const f = Math.max(0, Math.min(1, 1 - this.reloadT / this.reloadDur));
+      const p = Math.sin(f * Math.PI);
+      const magFrac = f < 0.72 ? Math.sin((f / 0.72) * Math.PI) : 0;
+      const rackFrac = f >= 0.72 ? Math.sin(((f - 0.72) / 0.28) * Math.PI) : 0;
+      rotX -= p * 0.34;
+      rotZ += p * 0.28;
+      this.leftArm.position.y = -0.09 - magFrac * 0.16 + rackFrac * 0.05;
+      this.leftArm.position.z = 0.06 + magFrac * 0.08 - rackFrac * 0.09;
+      if (this.magMesh) {
+        this.magMesh.position.y = this.magRestY - magFrac * 0.17;
+        this.magMesh.position.z = this.magRestZ + magFrac * 0.04;
+        this.magMesh.rotation.x = this.magRestRotX + magFrac * 0.28;
+      }
+      if (this.boltMesh) {
+        this.boltMesh.position.z = this.boltRestZ - rackFrac * 0.09;
+      }
     } else if (this.boltT > 0) {
       const b = Math.sin((this.boltT / 0.45) * Math.PI);
       this.leftArm.position.y = -0.09 + b * 0.06;
       this.leftArm.position.z = 0.06 - b * 0.10;
       rotZ += b * 0.16;
+      if (this.boltMesh) this.boltMesh.position.z = this.boltRestZ - b * 0.07;
     } else {
       this.leftArm.position.set(-0.14, -0.09, 0.06);
+      if (this.magMesh) {
+        this.magMesh.position.y = this.magRestY;
+        this.magMesh.position.z = this.magRestZ;
+        this.magMesh.rotation.x = this.magRestRotX;
+      }
+      if (this.boltMesh) this.boltMesh.position.z = this.boltRestZ;
     }
 
     if (this.inspectT > 0) {
@@ -2503,6 +2845,7 @@ class GameHud {
     this.joyPid = null;
     this.lookPid = null;
     this.firePids = new Set();
+    this.walkPids = new Set();
     this.joyOrigin = { x: 0, y: 0 };
     this.lastLook = new Map();
     this.statsOpen = false;
@@ -2525,24 +2868,46 @@ class GameHud {
 
     this.root.innerHTML = `
       <div id="hud-scope-vig" class="hud-scope-vignette hidden"></div>
-      <svg id="hud-scope-lines" class="hud-scope-lines hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <line x1="50" y1="0" x2="50" y2="100" stroke="#000" stroke-width="0.25"/>
-        <line x1="0" y1="50" x2="100" y2="50" stroke="#000" stroke-width="0.25"/>
+      <svg id="hud-scope-lines" class="hud-scope-lines hidden" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(15,23,42,0.92)" stroke-width="10"/>
+        <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.6"/>
+        <circle cx="100" cy="100" r="46" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="0.5"/>
+        <line x1="100" y1="8" x2="100" y2="192" stroke="rgba(0,0,0,0.88)" stroke-width="0.65"/>
+        <line x1="8" y1="100" x2="192" y2="100" stroke="rgba(0,0,0,0.88)" stroke-width="0.65"/>
+        <line x1="100" y1="12" x2="100" y2="62" stroke="#020617" stroke-width="2.6"/>
+        <line x1="100" y1="138" x2="100" y2="188" stroke="#020617" stroke-width="2.6"/>
+        <line x1="12" y1="100" x2="62" y2="100" stroke="#020617" stroke-width="2.6"/>
+        <line x1="138" y1="100" x2="188" y2="100" stroke="#020617" stroke-width="2.6"/>
+        <line x1="82" y1="98.2" x2="82" y2="101.8" stroke="#020617" stroke-width="0.9"/>
+        <line x1="91" y1="98.5" x2="91" y2="101.5" stroke="#020617" stroke-width="0.8"/>
+        <line x1="109" y1="98.5" x2="109" y2="101.5" stroke="#020617" stroke-width="0.8"/>
+        <line x1="118" y1="98.2" x2="118" y2="101.8" stroke="#020617" stroke-width="0.9"/>
+        <line x1="98.2" y1="112" x2="101.8" y2="112" stroke="#020617" stroke-width="0.9"/>
+        <line x1="98.2" y1="124" x2="101.8" y2="124" stroke="#020617" stroke-width="0.9"/>
+        <circle cx="100" cy="100" r="1.35" fill="#f97316"/>
       </svg>
 
       <div id="hud-dmg-dir" class="hud-dmg-dir hidden"></div>
       <div id="hud-hitmarker" class="hud-crosshair hidden" style="font-size:24px;font-weight:900;color:#fff;">✕</div>
 
       <div id="hud-crosshair" class="hud-crosshair"></div>
+      <svg id="hud-reload-fx" class="hud-reload-fx hidden" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">
+        <circle cx="27" cy="27" r="21" stroke="rgba(255,255,255,0.18)" stroke-width="3" fill="none"/>
+        <circle id="hud-reload-ring" cx="27" cy="27" r="21" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="131.95" stroke-dashoffset="131.95" transform="rotate(-90 27 27)"/>
+      </svg>
+      <svg id="hud-sniper-cd" class="hud-sniper-cd hidden" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="16" stroke="rgba(255,255,255,0.2)" stroke-width="3" fill="none"/>
+        <circle id="hud-sniper-cd-ring" cx="22" cy="22" r="16" stroke="#f59e0b" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="100.53" stroke-dashoffset="0" transform="rotate(-90 22 22)"/>
+      </svg>
 
       <button id="hud-quit" class="hud-quit-btn hud-interactive" aria-label="Quit"><span class="hud-quit-inner">✕</span></button>
       <div id="hud-top-center" class="hud-top-center"></div>
       <button id="hud-stats" class="hud-stats-btn hud-interactive" aria-label="Stats"><span class="hud-stats-inner">☰</span></button>
 
       <div id="hud-slots" class="hud-slots hud-interactive">
-        <button data-slot="1" class="hud-slot-btn active">1</button>
-        <button data-slot="2" class="hud-slot-btn">2</button>
-        <button data-slot="3" class="hud-slot-btn">3</button>
+        <button data-slot="1" class="hud-slot-btn">1</button>
+        <button data-slot="2" class="hud-slot-btn">2 Classic</button>
+        <button data-slot="3" class="hud-slot-btn">3 Knife</button>
       </div>
 
       <div id="hud-killfeed" class="hud-killfeed"></div>
@@ -2577,7 +2942,7 @@ class GameHud {
         <span id="ctrl-fire-label">FIRE</span>
       </button>
       <button id="ctrl-jump" class="hud-ctrl hud-interactive" style="${posStyle('jump', 54)}">JUMP</button>
-      <button id="ctrl-scope" class="hud-ctrl hud-interactive" style="${posStyle('scope', 54)}">SCOPE</button>
+      <button id="ctrl-scope" class="hud-ctrl hud-interactive hidden" style="${posStyle('scope', 54)}">SCOPE</button>
       <button id="ctrl-reload" class="hud-ctrl hud-interactive" style="${posStyle('reload', 50)}">RELOAD</button>
       <button id="ctrl-crouch" class="hud-ctrl hud-interactive" style="${posStyle('crouch', 48)}">CROUCH</button>
     `;
@@ -2626,7 +2991,6 @@ class GameHud {
       this.joyPid = e.pointerId;
       const r = joy.getBoundingClientRect();
       this.joyOrigin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      joy.setPointerCapture?.(e.pointerId);
       updateJoy(e.clientX, e.clientY);
     };
 
@@ -2638,7 +3002,6 @@ class GameHud {
         this.firePids.add(e.pointerId);
         this.lastLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
         this.input.firing = true;
-        btn.setPointerCapture?.(e.pointerId);
       };
     };
     bindFire(document.getElementById('ctrl-fire'));
@@ -2646,9 +3009,13 @@ class GameHud {
 
     const walkBtn = document.getElementById('ctrl-walk');
     if (walkBtn) {
-      walkBtn.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); this.input.walking = true; walkBtn.classList.add('active-toggle'); };
-      walkBtn.onpointerup = (e) => { e.stopPropagation(); this.input.walking = false; walkBtn.classList.remove('active-toggle'); };
-      walkBtn.onpointercancel = () => { this.input.walking = false; walkBtn.classList.remove('active-toggle'); };
+      walkBtn.onpointerdown = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.walkPids.add(e.pointerId);
+        this.input.walking = true;
+        walkBtn.classList.add('active-toggle');
+      };
     }
 
     document.getElementById('ctrl-jump').onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); this.cb.onJump(); };
@@ -2672,13 +3039,15 @@ class GameHud {
     document.getElementById('hud-stats').onclick = () => this.cb.onToggleStats();
     document.getElementById('hud-buy-btn').onclick = () => this.cb.onOpenBuy();
 
-    // Right-half drag look + fire-while-dragging
+    // Multi-touch right-half drag look + fire-while-dragging + independent button taps
     const gameHost = document.getElementById('game-canvas-host');
     const onGlobalDown = (e) => {
-      if (e.target.closest('.hud-interactive')) return;
+      if (e.target.closest && e.target.closest('.hud-interactive')) return;
       if (e.clientX >= window.innerWidth * 0.42 || this.save.settings.leftHanded) {
-        this.lookPid = e.pointerId;
-        this.lastLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.lookPid === null) {
+          this.lookPid = e.pointerId;
+          this.lastLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
       } else if (this.save.settings.floatingJoystick && this.joyPid === null) {
         this.joyPid = e.pointerId;
         this.joyOrigin = { x: e.clientX, y: e.clientY };
@@ -2713,19 +3082,42 @@ class GameHud {
         this.firePids.delete(e.pointerId);
         if (this.firePids.size === 0) this.input.firing = false;
       }
+      if (this.walkPids.has(e.pointerId)) {
+        this.walkPids.delete(e.pointerId);
+        if (this.walkPids.size === 0) {
+          this.input.walking = false;
+          if (walkBtn) walkBtn.classList.remove('active-toggle');
+        }
+      }
       this.lastLook.delete(e.pointerId);
+    };
+
+    const resetAllPointers = () => {
+      this.joyPid = null;
+      this.lookPid = null;
+      this.firePids.clear();
+      this.walkPids.clear();
+      this.lastLook.clear();
+      this.input.moveX = 0;
+      this.input.moveY = 0;
+      this.input.firing = false;
+      this.input.walking = false;
+      knob.style.transform = 'translate(-50%, -50%)';
+      if (walkBtn) walkBtn.classList.remove('active-toggle');
     };
 
     gameHost.addEventListener('pointerdown', onGlobalDown);
     window.addEventListener('pointermove', onGlobalMove);
     window.addEventListener('pointerup', onGlobalUp);
     window.addEventListener('pointercancel', onGlobalUp);
+    window.addEventListener('blur', resetAllPointers);
 
     this.cleanupFns = () => {
       gameHost.removeEventListener('pointerdown', onGlobalDown);
       window.removeEventListener('pointermove', onGlobalMove);
       window.removeEventListener('pointerup', onGlobalUp);
       window.removeEventListener('pointercancel', onGlobalUp);
+      window.removeEventListener('blur', resetAllPointers);
     };
   }
 
@@ -2737,7 +3129,7 @@ class GameHud {
     return { dx, dy };
   }
 
-  updateVitals(p, sniperBoltFrac = 1, activeSlot = 1) {
+  updateVitals(p, sniperBoltFrac = 1, activeSlot = 1, smashCd = 0) {
     const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     document.getElementById('hud-hp-fill').style.width = `${hpPct}%`;
     document.getElementById('hud-hp-text').textContent = `HP ${Math.ceil(p.hp)}${p.armor > 0 ? ` (+${Math.ceil(p.armor)})` : ''}`;
@@ -2767,12 +3159,66 @@ class GameHud {
     }
 
     this.root.querySelectorAll('[data-slot]').forEach((b) => {
-      b.classList.toggle('active', Number(b.getAttribute('data-slot')) === activeSlot);
+      const slot = Number(b.getAttribute('data-slot'));
+      b.classList.toggle('active', slot === activeSlot);
+      if (slot === 1) {
+        b.classList.toggle('hidden', !p.primaryId);
+        if (p.primaryId && WEAPONS[p.primaryId]) b.textContent = `1 ${WEAPONS[p.primaryId].name}`;
+      } else if (slot === 2) {
+        b.classList.toggle('hidden', !p.sidearmId);
+        if (p.sidearmId && WEAPONS[p.sidearmId]) b.textContent = `2 ${WEAPONS[p.sidearmId].name}`;
+      } else if (slot === 3) {
+        b.textContent = '3 Knife';
+      }
     });
+
+    // Right-side Scope / SMASH button visibility by weapon
+    const scopeBtn = document.getElementById('ctrl-scope');
+    if (scopeBtn && w) {
+      const isSidearm = w.slot === 2;
+      const hasScope = Array.isArray(w.scopeZooms) && w.scopeZooms.length > 1;
+      if (isSidearm) {
+        scopeBtn.classList.remove('hidden');
+        scopeBtn.classList.add('smash');
+        scopeBtn.classList.toggle('on-cd', smashCd > 0);
+        scopeBtn.textContent = smashCd > 0 ? `${smashCd.toFixed(1)}s` : 'SMASH';
+      } else if (hasScope) {
+        scopeBtn.classList.remove('hidden', 'smash', 'on-cd');
+        scopeBtn.textContent = 'SCOPE';
+      } else {
+        scopeBtn.classList.add('hidden');
+        scopeBtn.classList.remove('smash', 'on-cd');
+      }
+    }
+
+    // Reload progress visual ring
+    const relWrap = document.getElementById('hud-reload-fx');
+    const relRing = document.getElementById('hud-reload-ring');
+    const isReloading = w && w.fireMode !== 'melee' && p.reloadingT > 0;
+    if (relWrap && relRing) {
+      relWrap.classList.toggle('hidden', !isReloading);
+      if (isReloading) {
+        const dur = Math.max(0.2, w.reloadTime || 1.5);
+        const frac = Math.max(0, Math.min(1, 1 - p.reloadingT / dur));
+        relRing.setAttribute('stroke-dashoffset', (131.95 * (1 - frac)).toFixed(2));
+      }
+    }
+
+    // Sniper 1.5s fire cooldown ring + fire button countdown
+    const cdWrap = document.getElementById('hud-sniper-cd');
+    const cdRing = document.getElementById('hud-sniper-cd-ring');
+    const onSniperCd = w && w.category === 'sniper' && sniperBoltFrac < 1;
+    if (cdWrap && cdRing) {
+      cdWrap.classList.toggle('hidden', !onSniperCd);
+      if (onSniperCd) {
+        const circ = 100.53;
+        cdRing.setAttribute('stroke-dashoffset', (circ * (1 - sniperBoltFrac)).toFixed(2));
+      }
+    }
 
     const fireLabel = document.getElementById('ctrl-fire-label');
     if (fireLabel) {
-      fireLabel.textContent = sniperBoltFrac < 1 ? `${Math.ceil((1 - sniperBoltFrac) * 4)}s` : 'FIRE';
+      fireLabel.textContent = onSniperCd ? `${((1 - sniperBoltFrac) * 1.5).toFixed(1)}s` : 'FIRE';
     }
   }
 
@@ -2780,8 +3226,8 @@ class GameHud {
     document.getElementById('hud-top-center').textContent = text;
   }
 
-  setScope(zoom) {
-    const scoped = zoom > 1.05;
+  setScope(zoom, category = 'rifle') {
+    const scoped = zoom > 1.05 && category === 'sniper';
     document.getElementById('hud-scope-vig').classList.toggle('hidden', !scoped);
     document.getElementById('hud-scope-lines').classList.toggle('hidden', !scoped);
   }
@@ -2811,11 +3257,17 @@ class GameHud {
   showKillBanner(tags = []) {
     const km = this.save.settings.killMarker;
     const b = document.getElementById('hud-banner');
-    const svg = renderKillMarkerSvg(km.shape, km.color, Math.round(48 * (km.size || 1)));
-    b.innerHTML = `${svg}<div style="font-weight:900;font-size:13px;color:${km.color}">${tags.slice(0, 3).join(' • ')}</div>`;
+    const hasMajor = tags.includes('ACE') || tags.includes('FLAWLESS') || tags.includes(t('banner_ace', this.lang)) || tags.includes(t('banner_flawless', this.lang));
+    const accent = hasMajor ? '#facc15' : km.color;
+    const svg = renderKillMarkerSvg(km.shape, accent, Math.round(46 * (km.size || 1)));
+    const wing = `<svg width="160" height="18" viewBox="0 0 160 18" aria-hidden="true" style="display:block;margin:0 auto;">
+      <polygon points="80,2 146,9 80,16 14,9" fill="rgba(15,23,42,0.84)" stroke="${accent}" stroke-width="1.4"/>
+      <polygon points="10,9 26,5 26,13" fill="${accent}"/><polygon points="150,9 134,5 134,13" fill="${accent}"/>
+    </svg>`;
+    b.innerHTML = `<div class="kill-banner-card">${svg}${wing}<div class="kill-banner-text" style="color:${accent}">${tags.slice(0, 3).join(' • ')}</div></div>`;
     b.classList.remove('hidden');
     clearTimeout(this.kbTimer);
-    this.kbTimer = setTimeout(() => b.classList.add('hidden'), 1800);
+    this.kbTimer = setTimeout(() => b.classList.add('hidden'), hasMajor ? 2400 : 1800);
   }
 
   showDamageFlash() {
@@ -3078,12 +3530,40 @@ function openBuyMenu(player, lang, teammates, callbacks) {
 // AI bots for Arena Strike (5v5 economy + cover/peek) and Sniper Shooter (noob1.. FFA).
 // Bots never see or shoot through walls before spotting a target via raycast LOS.
 
-const DIFF_PARAMS = {
-  easy:   { reactMs: 680, aimJitter: 0.14, speedMult: 0.82 },
-  normal: { reactMs: 420, aimJitter: 0.09, speedMult: 0.92 },
-  hard:   { reactMs: 250, aimJitter: 0.05, speedMult: 1.0 },
-  expert: { reactMs: 140, aimJitter: 0.025, speedMult: 1.05 }
-};
+function turnTowardAngle(current, target, maxStep) {
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (Math.abs(diff) <= maxStep) return target;
+  return current + Math.sign(diff) * maxStep;
+}
+
+function findCoverSpot(bot, enemy, world) {
+  if (!world || !world.boxes || world.boxes.length === 0) return null;
+  const ex = enemy.x - bot.x;
+  const ez = enemy.z - bot.z;
+  const ed = Math.hypot(ex, ez) || 1;
+  const edx = ex / ed;
+  const edz = ez / ed;
+  let best = null;
+  let bestDist = 14;
+  for (let i = 0; i < world.boxes.length; i++) {
+    const b = world.boxes[i];
+    if (b.maxY < 1.3) continue;
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cz = (b.minZ + b.maxZ) * 0.5;
+    const d = Math.hypot(cx - bot.x, cz - bot.z);
+    if (d < 1.5 || d > bestDist) continue;
+    // Stand on the side of the obstacle opposite the enemy
+    const halfSpan = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 0.5 + 0.85;
+    const sx = cx - edx * halfSpan;
+    const sz = cz - edz * halfSpan;
+    if (sx < world.bounds.minX + 1 || sx > world.bounds.maxX - 1 || sz < world.bounds.minZ + 1 || sz > world.bounds.maxZ - 1) continue;
+    bestDist = d;
+    best = { x: sx, z: sz };
+  }
+  return best;
+}
 
 function botBuyLoadout(bot) {
   if (bot.primaryId && bot.primaryId !== 'pop') {
@@ -3093,7 +3573,7 @@ function botBuyLoadout(bot) {
     }
     return;
   }
-  const prefs = ['falcon', 'kestrel', 'oak', 'buzz', 'zip', 'thunder'];
+  const prefs = ['arenful', 'falcon', 'kestrel', 'oak', 'buzz', 'zip', 'thunder'];
   for (let i = 0; i < prefs.length; i++) {
     const w = WEAPONS[prefs[i]];
     if (bot.money >= w.price) {
@@ -3111,30 +3591,57 @@ function botBuyLoadout(bot) {
 
 function updateBotAI(bot, actors, world, dt, nowMs, config, onFireBot) {
   if (!bot.alive) return;
-  const dp = DIFF_PARAMS[config.difficulty || 'normal'] || DIFF_PARAMS.normal;
+  const diffKey = config.difficulty === 'expert' ? 'hard' : (config.difficulty || 'normal');
+  const dp = BOT_DIFFICULTY[diffKey] || BOT_DIFFICULTY.normal;
   if (!bot.ai) {
-    bot.ai = { dirAngle: Math.random() * Math.PI * 2, strafeTimer: 0, spottedAt: 0, targetId: null, nextJump: nowMs + 2000 };
+    bot.ai = {
+      dirAngle: Math.random() * Math.PI * 2,
+      strafeTimer: 0,
+      strafeSign: Math.random() < 0.5 ? 1 : -1,
+      spottedAt: 0,
+      targetId: null,
+      nextJump: nowMs + 2000,
+      burstLeft: 0,
+      burstPauseUntil: 0,
+      loseTrackUntil: 0,
+      coverUntil: 0,
+      coverSpot: null,
+      lastKnown: null,
+      lastEnemyHp: 100
+    };
   }
   const ai = bot.ai;
 
-  // Find closest visible enemy (strictly LOS-checked, never sees through walls)
+  // Find closest visible enemy (strictly LOS-checked AND sightRange-limited, never sees through walls)
   let bestEnemy = null;
-  let bestDist = 999;
+  let bestDist = dp.sightRange;
   for (let i = 0; i < actors.length; i++) {
     const e = actors[i];
     if (!e.alive || e.id === bot.id) continue;
     if (config.mode === 'arena_strike' && e.team === bot.team) continue;
     const d = Math.hypot(e.x - bot.x, e.z - bot.z);
-    if (d < bestDist && hasLineOfSight(bot.x, bot.y + 1.5, bot.z, e.x, e.y + 1.4, e.z, world)) {
+    if (d <= bestDist && hasLineOfSight(bot.x, bot.y + 1.5, bot.z, e.x, e.y + 1.4, e.z, world)) {
       bestDist = d;
       bestEnemy = e;
     }
   }
 
+  // Occasionally lose track briefly to avoid robotic tracking
+  if (bestEnemy && nowMs > ai.loseTrackUntil && Math.random() < dp.loseTrackChance * dt) {
+    ai.loseTrackUntil = nowMs + dp.loseTrackSec * 1000;
+    ai.coverSpot = findCoverSpot(bot, bestEnemy, world);
+    if (ai.coverSpot) ai.coverUntil = nowMs + 1400;
+    ai.targetId = null;
+  }
+  if (nowMs < ai.loseTrackUntil) {
+    bestEnemy = null;
+  }
+
   ai.strafeTimer -= dt;
   if (ai.strafeTimer <= 0) {
-    ai.strafeTimer = 1.1 + Math.random() * 1.4;
+    ai.strafeTimer = 1.0 + Math.random() * 1.4;
     ai.dirAngle += (Math.random() - 0.5) * 2.1;
+    ai.strafeSign = Math.random() < 0.5 ? 1 : -1;
   }
 
   let moveSpeed = 4.6 * dp.speedMult;
@@ -3143,39 +3650,116 @@ function updateBotAI(bot, actors, world, dt, nowMs, config, onFireBot) {
   let vx = Math.cos(ai.dirAngle) * moveSpeed;
   let vz = Math.sin(ai.dirAngle) * moveSpeed;
 
-  if (bestEnemy) {
+  // Move to cover if currently taking cover (or recently hurt)
+  const hurtRecently = nowMs - (bot.lastDamagedAt || 0) < 1600;
+  if (hurtRecently && bestEnemy && !ai.coverSpot) {
+    ai.coverSpot = findCoverSpot(bot, bestEnemy, world);
+    if (ai.coverSpot) ai.coverUntil = nowMs + 1500;
+  }
+
+  if (nowMs < ai.coverUntil && ai.coverSpot) {
+    const cx = ai.coverSpot.x - bot.x;
+    const cz = ai.coverSpot.z - bot.z;
+    const cd = Math.hypot(cx, cz);
+    if (cd > 0.7) {
+      vx = (cx / cd) * moveSpeed;
+      vz = (cz / cd) * moveSpeed;
+    } else {
+      ai.coverUntil = 0;
+      ai.coverSpot = null;
+    }
+  } else if (bestEnemy) {
     const dx = bestEnemy.x - bot.x;
     const dz = bestEnemy.z - bot.z;
-    bot.yaw = Math.atan2(-dx, -dz);
-    bot.pitch = Math.atan2((bestEnemy.y + 1.4) - (bot.y + 1.5), Math.max(0.5, bestDist));
+    ai.lastKnown = { x: bestEnemy.x, z: bestEnemy.z };
 
-    // Strafe sideways while engaging
-    const strafe = (Math.floor(nowMs / 900) % 2 === 0 ? 1 : -1) * moveSpeed * 0.65;
+    // Smooth limited turn speed (no instant snap aiming)
+    const targetYaw = Math.atan2(-dx, -dz);
+    const targetPitch = Math.atan2((bestEnemy.y + 1.08) - (bot.y + 1.5), Math.max(0.5, bestDist));
+    const maxStep = dp.turnSpeedRad * dt;
+    bot.yaw = turnTowardAngle(bot.yaw, targetYaw, maxStep);
+    bot.pitch = turnTowardAngle(bot.pitch, targetPitch, maxStep * 0.8);
+
+    // Strafe sideways & vary engagement distance while fighting
+    const strafe = ai.strafeSign * moveSpeed * 0.7;
     vx = (-dz / Math.max(1, bestDist)) * strafe;
     vz = (dx / Math.max(1, bestDist)) * strafe;
+    if (bestDist < 7) {
+      vx -= (dx / bestDist) * moveSpeed * 0.45;
+      vz -= (dz / bestDist) * moveSpeed * 0.45;
+    }
 
     if (ai.targetId !== bestEnemy.id) {
       ai.targetId = bestEnemy.id;
       ai.spottedAt = nowMs;
+      ai.burstLeft = dp.burstMin + Math.floor(Math.random() * (dp.burstMax - dp.burstMin + 1));
     }
 
-    if (!config.freezeInSpawn && nowMs - ai.spottedAt >= dp.reactMs && bot.fireCd <= 0) {
+    // Wait reaction delay + turn alignment + burst cooldown before firing
+    let yawErr = Math.abs(targetYaw - bot.yaw);
+    while (yawErr > Math.PI) yawErr = Math.abs(yawErr - Math.PI * 2);
+
+    if (!config.freezeInSpawn &&
+        nowMs - ai.spottedAt >= dp.reactSec * 1000 &&
+        nowMs >= ai.burstPauseUntil &&
+        yawErr < 0.35 &&
+        bot.fireCd <= 0) {
       const wId = bot.primaryId || bot.sidearmId || 'pop';
       const w = WEAPONS[wId] || WEAPONS.pop;
-      bot.fireCd = w.fireInterval * (config.mode === 'sniper_shooter' ? 1.05 : 1.35);
-      const j = dp.aimJitter;
-      const aimDir = [
-        dx / Math.max(0.5, bestDist) + (Math.random() - 0.5) * j,
-        ((bestEnemy.y + 1.35) - (bot.y + 1.5)) / Math.max(0.5, bestDist) + (Math.random() - 0.5) * j * 0.6,
-        dz / Math.max(0.5, bestDist) + (Math.random() - 0.5) * j
-      ];
-      const len = Math.hypot(aimDir[0], aimDir[1], aimDir[2]) || 1;
-      onFireBot(bot, w, [aimDir[0] / len, aimDir[1] / len, aimDir[2] / len]);
+      bot.fireCd = w.fireInterval * (config.mode === 'sniper_shooter' ? 1.1 : 1.45);
+
+      // Compute fair miss probability increased by target movement, strafing, and jumping
+      let missChance = dp.missRate;
+      const targetSpd = bestEnemy.speed || 0;
+      if (targetSpd > 1.2) missChance += dp.moveMissBonus;
+      if (targetSpd > 2.6) missChance += dp.strafeMissBonus;
+      if (!bestEnemy.grounded) missChance += dp.jumpMissBonus;
+      missChance = Math.min(0.94, Math.max(0.05, missChance));
+
+      const isMiss = Math.random() < missChance;
+      const allowHeadshot = !isMiss && Math.random() < dp.headshotChance;
+      const aimY = allowHeadshot ? (bestEnemy.y + 1.62) : (bestEnemy.y + 1.05);
+
+      let dirX = dx / Math.max(0.5, bestDist);
+      let dirY = (aimY - (bot.y + 1.5)) / Math.max(0.5, bestDist);
+      let dirZ = dz / Math.max(0.5, bestDist);
+
+      if (isMiss) {
+        // Deliberately scatter away from target silhouette on misses
+        const err = dp.aimErrorRad * (0.7 + Math.random() * 0.9);
+        const side = Math.random() < 0.5 ? -1 : 1;
+        dirX += (-dz / Math.max(0.5, bestDist)) * side * err;
+        dirZ += (dx / Math.max(0.5, bestDist)) * side * err;
+        dirY += (Math.random() - 0.5) * err * 0.7;
+      } else {
+        const tiny = 0.014;
+        dirX += (Math.random() - 0.5) * tiny;
+        dirY += (Math.random() - 0.5) * tiny;
+        dirZ += (Math.random() - 0.5) * tiny;
+      }
+
+      const len = Math.hypot(dirX, dirY, dirZ) || 1;
+      onFireBot(bot, w, [dirX / len, dirY / len, dirZ / len], {
+        damageMult: dp.damageMult,
+        allowHeadshot
+      });
+
+      ai.burstLeft--;
+      if (ai.burstLeft <= 0) {
+        const pauseSec = dp.burstPauseMin + Math.random() * (dp.burstPauseMax - dp.burstPauseMin);
+        ai.burstPauseUntil = nowMs + pauseSec * 1000;
+        ai.burstLeft = dp.burstMin + Math.floor(Math.random() * (dp.burstMax - dp.burstMin + 1));
+        if (Math.random() < 0.45) {
+          ai.coverSpot = findCoverSpot(bot, bestEnemy, world);
+          if (ai.coverSpot) ai.coverUntil = nowMs + 1100;
+        }
+      }
     }
   } else {
     ai.targetId = null;
-    bot.yaw = Math.atan2(-vx, -vz);
-    bot.pitch = 0;
+    const travelYaw = Math.atan2(-vx, -vz);
+    bot.yaw = turnTowardAngle(bot.yaw, travelYaw, dp.turnSpeedRad * dt);
+    bot.pitch = turnTowardAngle(bot.pitch, 0, dp.turnSpeedRad * dt);
   }
 
   // Occasional jump in Sniper Shooter
@@ -3205,7 +3789,498 @@ class BaseNetAdapter {
 }
 
 // ===== src/net/peerNet.js =====
-// PeerJS WebRTC Full-Mesh Multiplayer (max 10 players), queue slots as5-<key>-1..30, private rooms, heartbeat, and host migration.
+// PeerJS WebRTC Full-Mesh Multiplayer, Well-Known Directory ("arenastrike-directory-v1") with automatic takeover & 10s expiry,
+// Party Manager (up to 5 friends), Server Browser, Create Server (Public/Private), and Join by Code.
+
+const DIRECTORY_PEER_ID = 'arenastrike-directory-v1';
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateLobbyCode(len = 6) {
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
+  return out;
+}
+
+function createPeerSafe(desiredId = null, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    if (typeof window.Peer !== 'function') {
+      reject(new Error('PeerJS missing'));
+      return;
+    }
+    const peer = desiredId ? new window.Peer(desiredId) : new window.Peer();
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { peer.destroy(); } catch (_) {}
+      reject(new Error('timeout'));
+    }, timeoutMs);
+
+    peer.on('open', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(peer);
+    });
+    peer.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { peer.destroy(); } catch (_) {}
+      reject(err);
+    });
+  });
+}
+
+function openConnFast(peer, targetId, timeoutMs = 4500) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const conn = peer.connect(targetId, { reliable: true });
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (peer.off) peer.off('error', onPeerErr);
+      else if (peer.removeListener) peer.removeListener('error', onPeerErr);
+    };
+    const fail = (reason) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try { conn.close(); } catch (_) {}
+      reject(new Error(reason));
+    };
+    const onPeerErr = (err) => {
+      if (err && err.type === 'peer-unavailable') fail('unavailable');
+    };
+    const timer = setTimeout(() => fail('timeout'), timeoutMs);
+    peer.on('error', onPeerErr);
+    conn.on('open', () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(conn);
+    });
+    conn.on('error', () => fail('conn-error'));
+  });
+}
+
+class PeerDirectory {
+  constructor() {
+    this.hostPeer = null;
+    this.isDirHost = false;
+    this.rooms = new Map(); // code -> { code, name, mode, ruleset, oneShot, mapId, maxPlayers, playerCount, hostPeerId, lastHb }
+    this.cachedSnapshot = new Map();
+    this.pruneTimer = 0;
+    this.hbTimer = 0;
+    this.regPeer = null;
+    this.regConn = null;
+    this.activeRoomGetter = null;
+    this.claimingPromise = null;
+  }
+
+  pruneExpired() {
+    const now = Date.now();
+    for (const [code, r] of this.rooms.entries()) {
+      if (now - r.lastHb > 10000) this.rooms.delete(code);
+    }
+  }
+
+  getPublicList() {
+    this.pruneExpired();
+    return Array.from(this.rooms.values()).map((r) => ({
+      code: r.code,
+      name: r.name,
+      mode: r.mode,
+      ruleset: r.ruleset,
+      oneShot: Boolean(r.oneShot),
+      mapId: r.mapId,
+      maxPlayers: r.maxPlayers,
+      playerCount: r.playerCount,
+      hostPeerId: r.hostPeerId
+    }));
+  }
+
+  async claimDirectory() {
+    if (this.isDirHost && this.hostPeer && !this.hostPeer.destroyed) return true;
+    if (this.claimingPromise) return this.claimingPromise;
+
+    this.claimingPromise = (async () => {
+      try {
+        const peer = await createPeerSafe(DIRECTORY_PEER_ID, 4500);
+        this.hostPeer = peer;
+        this.isDirHost = true;
+        // Restore non-expired rooms from last snapshot on takeover
+        const now = Date.now();
+        for (const [code, r] of this.cachedSnapshot.entries()) {
+          if (now - r.lastHb <= 10000) this.rooms.set(code, { ...r });
+        }
+        clearInterval(this.pruneTimer);
+        this.pruneTimer = setInterval(() => this.pruneExpired(), 4000);
+
+        peer.on('connection', (conn) => {
+          conn.on('data', (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'dir_list') {
+              try { conn.send({ type: 'dir_rooms', rooms: this.getPublicList() }); } catch (_) {}
+            } else if (msg.type === 'dir_register' && msg.room && msg.room.code) {
+              const r = msg.room;
+              this.rooms.set(r.code, {
+                code: String(r.code).slice(0, 8),
+                name: String(r.name || 'Room').slice(0, 22),
+                mode: r.mode === 'sniper_shooter' ? 'sniper_shooter' : 'arena_strike',
+                ruleset: r.ruleset === 'pro' ? 'pro' : 'normal',
+                oneShot: Boolean(r.oneShot),
+                mapId: String(r.mapId || 'yard'),
+                maxPlayers: Math.min(10, Math.max(2, Number(r.maxPlayers) || 10)),
+                playerCount: Math.min(10, Math.max(1, Number(r.playerCount) || 1)),
+                hostPeerId: String(r.hostPeerId || ''),
+                lastHb: Date.now()
+              });
+              try { conn.send({ type: 'dir_snapshot', rooms: this.getPublicList() }); } catch (_) {}
+            } else if (msg.type === 'dir_unregister' && msg.code) {
+              this.rooms.delete(msg.code);
+            }
+          });
+        });
+
+        peer.on('close', () => {
+          this.isDirHost = false;
+          this.hostPeer = null;
+          clearInterval(this.pruneTimer);
+        });
+        peer.on('error', () => {
+          if (peer.destroyed) {
+            this.isDirHost = false;
+            this.hostPeer = null;
+          }
+        });
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        this.claimingPromise = null;
+      }
+    })();
+
+    return this.claimingPromise;
+  }
+
+  async fetchPublicRooms() {
+    if (this.isDirHost) return this.getPublicList();
+    let client = null;
+    try {
+      client = await createPeerSafe(null, 6500);
+      const queryOnce = () => new Promise((resolve, reject) => {
+        openConnFast(client, DIRECTORY_PEER_ID, 3500).then((conn) => {
+          const timer = setTimeout(() => {
+            try { conn.close(); } catch (_) {}
+            reject(new Error('timeout'));
+          }, 3000);
+          conn.on('data', (msg) => {
+            if (msg && msg.type === 'dir_rooms' && Array.isArray(msg.rooms)) {
+              clearTimeout(timer);
+              this.saveSnapshot(msg.rooms);
+              try { conn.close(); } catch (_) {}
+              resolve(msg.rooms);
+            }
+          });
+          conn.send({ type: 'dir_list' });
+        }).catch(reject);
+      });
+
+      try {
+        return await queryOnce();
+      } catch (err) {
+        // Directory absent or dropped: try claiming it automatically
+        const claimed = await this.claimDirectory();
+        if (claimed) return this.getPublicList();
+        // Someone else just claimed it: retry once
+        return await queryOnce();
+      }
+    } finally {
+      if (client) { try { client.destroy(); } catch (_) {} }
+    }
+  }
+
+  saveSnapshot(rooms) {
+    const now = Date.now();
+    this.cachedSnapshot.clear();
+    rooms.forEach((r) => {
+      if (r && r.code) this.cachedSnapshot.set(r.code, { ...r, lastHb: now });
+    });
+  }
+
+  async pushRoomUpdate() {
+    if (!this.activeRoomGetter) return;
+    const room = this.activeRoomGetter();
+    if (!room) return;
+
+    if (this.isDirHost) {
+      this.rooms.set(room.code, { ...room, lastHb: Date.now() });
+      return;
+    }
+
+    try {
+      if (!this.regPeer || this.regPeer.destroyed) {
+        this.regPeer = await createPeerSafe(null, 6000);
+      }
+      if (!this.regConn || !this.regConn.open) {
+        this.regConn = await openConnFast(this.regPeer, DIRECTORY_PEER_ID, 3200);
+        this.regConn.on('data', (msg) => {
+          if (msg && msg.type === 'dir_snapshot' && Array.isArray(msg.rooms)) {
+            this.saveSnapshot(msg.rooms);
+          }
+        });
+        this.regConn.on('close', () => {
+          this.regConn = null;
+          if (this.activeRoomGetter) this.handleDirectoryMissing();
+        });
+      }
+      this.regConn.send({ type: 'dir_register', room });
+    } catch (_) {
+      this.regConn = null;
+      await this.handleDirectoryMissing();
+    }
+  }
+
+  async handleDirectoryMissing() {
+    if (!this.activeRoomGetter) return;
+    const claimed = await this.claimDirectory();
+    const room = this.activeRoomGetter();
+    if (claimed && room) {
+      this.rooms.set(room.code, { ...room, lastHb: Date.now() });
+      return;
+    }
+    // Another server host won directory takeover: register with them
+    try {
+      if (!this.regPeer || this.regPeer.destroyed) {
+        this.regPeer = await createPeerSafe(null, 6000);
+      }
+      this.regConn = await openConnFast(this.regPeer, DIRECTORY_PEER_ID, 3200);
+      this.regConn.on('data', (msg) => {
+        if (msg && msg.type === 'dir_snapshot' && Array.isArray(msg.rooms)) {
+          this.saveSnapshot(msg.rooms);
+        }
+      });
+      if (room) this.regConn.send({ type: 'dir_register', room });
+    } catch (_) {}
+  }
+
+  startRoomHeartbeat(roomGetter) {
+    this.stopRoomHeartbeat();
+    this.activeRoomGetter = roomGetter;
+    this.pushRoomUpdate();
+    this.hbTimer = setInterval(() => this.pushRoomUpdate(), 3500);
+  }
+
+  unregisterRoom(code) {
+    this.stopRoomHeartbeat();
+    if (!code) return;
+    if (this.isDirHost) {
+      this.rooms.delete(code);
+    } else if (this.regConn && this.regConn.open) {
+      try { this.regConn.send({ type: 'dir_unregister', code }); } catch (_) {}
+    }
+    if (this.regConn) { try { this.regConn.close(); } catch (_) {} this.regConn = null; }
+    if (this.regPeer) { try { this.regPeer.destroy(); } catch (_) {} this.regPeer = null; }
+  }
+
+  stopRoomHeartbeat() {
+    clearInterval(this.hbTimer);
+    this.hbTimer = 0;
+    this.activeRoomGetter = null;
+  }
+
+  releaseIfOwned() {
+    this.stopRoomHeartbeat();
+    clearInterval(this.pruneTimer);
+    if (this.regPeer) { try { this.regPeer.destroy(); } catch (_) {} this.regPeer = null; }
+    if (this.hostPeer) { try { this.hostPeer.destroy(); } catch (_) {} this.hostPeer = null; }
+    this.isDirHost = false;
+  }
+}
+
+const peerDirectory = new PeerDirectory();
+
+class PartyManager {
+  constructor() {
+    this.peer = null;
+    this.myId = '';
+    this.code = '';
+    this.isLeader = false;
+    this.maxSize = 5;
+    this.members = []; // [{ id, name, look, isLeader }]
+    this.conns = new Map();
+    this.listeners = new Set();
+  }
+
+  isActive() {
+    return Boolean(this.peer && !this.peer.destroyed && this.code);
+  }
+
+  onUpdate(cb) {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  emit(evt) {
+    this.listeners.forEach((fn) => fn(evt));
+  }
+
+  async createParty(profile) {
+    this.leaveParty();
+    let code = '';
+    let peer = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      code = generateLobbyCode(6);
+      try {
+        peer = await createPeerSafe(`as5-party-${code}`, 8000);
+        break;
+      } catch (err) {
+        if (!err || err.type !== 'unavailable-id' || attempt === 3) throw err;
+      }
+    }
+    this.peer = peer;
+    this.myId = peer.id;
+    this.code = code;
+    this.isLeader = true;
+    this.members = [{
+      id: peer.id,
+      name: profile?.name || 'Player',
+      look: profile?.look || {},
+      isLeader: true
+    }];
+
+    peer.on('connection', (conn) => {
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'party_hello') {
+          if (this.members.length >= this.maxSize) {
+            try { conn.send({ type: 'party_full' }); } catch (_) {}
+            setTimeout(() => { try { conn.close(); } catch (_) {} }, 120);
+            return;
+          }
+          this.conns.set(conn.peer, conn);
+          this.members = this.members.filter((m) => m.id !== conn.peer);
+          this.members.push({
+            id: conn.peer,
+            name: msg.profile?.name || 'Friend',
+            look: msg.profile?.look || {},
+            isLeader: false
+          });
+          this.broadcastRoster();
+        }
+      });
+      const drop = () => {
+        if (!this.conns.has(conn.peer)) return;
+        this.conns.delete(conn.peer);
+        this.members = this.members.filter((m) => m.id !== conn.peer);
+        this.broadcastRoster();
+      };
+      conn.on('close', drop);
+      conn.on('error', drop);
+    });
+
+    this.emit({ type: 'party_roster', members: this.members, code: this.code });
+    return { code: this.code, members: this.members };
+  }
+
+  broadcastRoster() {
+    const msg = { type: 'party_roster', code: this.code, members: this.members };
+    this.conns.forEach((c) => {
+      if (c && c.open) { try { c.send(msg); } catch (_) {} }
+    });
+    this.emit(msg);
+  }
+
+  async joinParty(rawCode, profile) {
+    this.leaveParty();
+    const clean = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clean) throw new Error('room_not_found');
+
+    const peer = await createPeerSafe(null, 8000);
+    let conn = null;
+    try {
+      conn = await openConnFast(peer, `as5-party-${clean}`, 5500);
+    } catch (_) {
+      try { peer.destroy(); } catch (_) {}
+      throw new Error('room_not_found');
+    }
+
+    return new Promise((resolve, reject) => {
+      let joined = false;
+      const timer = setTimeout(() => {
+        if (!joined) {
+          this.leaveParty();
+          reject(new Error('room_not_found'));
+        }
+      }, 6000);
+
+      this.peer = peer;
+      this.myId = peer.id;
+      this.code = clean;
+      this.isLeader = false;
+      this.conns.set(conn.peer, conn);
+
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'party_full') {
+          clearTimeout(timer);
+          this.leaveParty();
+          reject(new Error('party_full'));
+          return;
+        }
+        if (msg.type === 'party_roster' && Array.isArray(msg.members)) {
+          this.members = msg.members;
+          if (!joined) {
+            joined = true;
+            clearTimeout(timer);
+            resolve({ code: this.code, members: this.members });
+          }
+          this.emit({ type: 'party_roster', code: this.code, members: this.members });
+        } else if (msg.type === 'party_go') {
+          this.emit({ type: 'party_go', payload: msg });
+        }
+      });
+
+      const onLost = () => {
+        clearTimeout(timer);
+        const wasJoined = joined;
+        this.leaveParty();
+        if (!wasJoined) reject(new Error('room_not_found'));
+        else this.emit({ type: 'party_disbanded' });
+      };
+      conn.on('close', onLost);
+      conn.on('error', onLost);
+
+      conn.send({ type: 'party_hello', id: peer.id, profile });
+    });
+  }
+
+  launchWithParty(payload) {
+    if (!this.isLeader) return;
+    const msg = { type: 'party_go', ...payload };
+    this.conns.forEach((c) => {
+      if (c && c.open) { try { c.send(msg); } catch (_) {} }
+    });
+  }
+
+  leaveParty() {
+    this.conns.forEach((c) => { try { c.close(); } catch (_) {} });
+    this.conns.clear();
+    if (this.peer) {
+      try { this.peer.destroy(); } catch (_) {}
+      this.peer = null;
+    }
+    this.myId = '';
+    this.code = '';
+    this.isLeader = false;
+    this.members = [];
+  }
+}
+
+const partyMgr = new PartyManager();
 
 class PeerNetAdapter extends BaseNetAdapter {
   constructor() {
@@ -3214,13 +4289,18 @@ class PeerNetAdapter extends BaseNetAdapter {
     this.myId = '';
     this.sessionToken = Math.random().toString(36).slice(2, 10);
     this.conns = new Map(); // peerId -> DataConnection
-    this.peersMeta = new Map(); // peerId -> { name, team, look, lastHb }
+    this.peersMeta = new Map(); // peerId -> { name, team, look, partyId, lastHb }
     this.msgListeners = new Set();
     this.lobbyListeners = new Set();
     this.hbTimer = 0;
     this.pingMs = 0;
     this.inMatch = false;
     this.myProfile = null;
+    this.myPartyId = null;
+    this.roomCode = '';
+    this.roomConfig = null;
+    this.maxPlayers = 10;
+    this.hostPeerId = '';
   }
 
   buildQueueKey(opts) {
@@ -3249,114 +4329,215 @@ class PeerNetAdapter extends BaseNetAdapter {
     return true;
   }
 
-  createPeerWithTimeout(desiredId, timeoutMs = 10000) {
-    return new Promise((resolve, reject) => {
-      const peer = desiredId ? new window.Peer(desiredId) : new window.Peer();
-      const timer = setTimeout(() => {
-        try { peer.destroy(); } catch (_) {}
-        reject(new Error('timeout'));
-      }, timeoutMs);
-
-      peer.on('open', (id) => {
-        clearTimeout(timer);
-        resolve(peer);
-      });
-      peer.on('error', (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-    });
+  createPeerWithTimeout(desiredId, timeoutMs = 8000) {
+    return createPeerSafe(desiredId, timeoutMs);
   }
 
-  async join(queueOpts) {
+  async join(queueOpts, partyOpts = {}) {
     this.leave();
     const qKey = this.buildQueueKey(queueOpts);
+    const partyId = partyOpts.partyId || null;
+    const partySize = partyOpts.partySize || 1;
     let slot = 1;
 
     while (slot <= 30) {
       const hostId = `as5-${qKey}-${slot}`;
       try {
-        const peer = await this.createPeerWithTimeout(hostId, 10000);
-        this.attachPeer(peer, true, queueOpts);
-        return { role: 'host', peerId: peer.id, queueKey: qKey };
+        const peer = await this.createPeerWithTimeout(hostId, 8000);
+        this.roomConfig = { ...queueOpts, maxPlayers: 10 };
+        this.maxPlayers = 10;
+        this.myPartyId = partyId;
+        this.hostPeerId = peer.id;
+        this.attachPeer(peer, true, queueOpts, partyId);
+        return { role: 'host', peerId: peer.id, hostId: peer.id, queueKey: qKey };
       } catch (err) {
         if (err && err.type === 'unavailable-id') {
+          let clientPeer = null;
           try {
-            const clientPeer = await this.createPeerWithTimeout(null, 10000);
-            const ok = await this.tryJoinHost(clientPeer, hostId, 6000);
-            if (ok) {
-              this.attachPeer(clientPeer, false, queueOpts);
+            clientPeer = await this.createPeerWithTimeout(null, 8000);
+            const status = await this.tryJoinHost(clientPeer, hostId, 5000, partyId, partySize);
+            if (status === 'ok') {
+              this.myPartyId = partyId;
+              this.hostPeerId = hostId;
+              this.attachPeer(clientPeer, false, queueOpts, partyId);
               return { role: 'client', peerId: clientPeer.id, hostId, queueKey: qKey };
             }
-            clientPeer.destroy();
-          } catch (_) {}
+            try { clientPeer.destroy(); } catch (_) {}
+          } catch (_) {
+            if (clientPeer) { try { clientPeer.destroy(); } catch (_) {} }
+          }
           slot++;
         } else {
           throw err;
         }
       }
     }
-    throw new Error('No open slots');
+    throw new Error('room_full');
   }
 
   async createPrivateRoom(queueOpts) {
-    this.leave();
-    const code = Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, 'X').slice(0, 6).padEnd(6, '7');
-    const peer = await this.createPeerWithTimeout(`as5-room-${code}`, 10000);
-    this.attachPeer(peer, true, queueOpts);
-    return { role: 'host', code, peerId: peer.id };
+    return this.createServerRoom({
+      ...queueOpts,
+      name: `${this.myProfile?.name || 'Player'} Room`,
+      mapId: queueOpts.mapId || 'yard',
+      isPublic: false,
+      maxPlayers: 10
+    });
   }
 
-  async joinPrivateRoom(code, queueOpts) {
+  async createServerRoom(serverOpts) {
     this.leave();
-    const clean = String(code || '').trim().toUpperCase();
-    const hostId = `as5-room-${clean}`;
-    const clientPeer = await this.createPeerWithTimeout(null, 10000);
-    const ok = await this.tryJoinHost(clientPeer, hostId, 8000);
-    if (!ok) {
-      clientPeer.destroy();
-      throw new Error('Room unreachable');
+    let code = '';
+    let peer = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      code = generateLobbyCode(6);
+      try {
+        peer = await this.createPeerWithTimeout(`as5-room-${code}`, 8000);
+        break;
+      } catch (err) {
+        if (!err || err.type !== 'unavailable-id' || attempt === 3) throw err;
+      }
     }
-    this.attachPeer(clientPeer, false, queueOpts);
-    return { role: 'client', code: clean, peerId: clientPeer.id, hostId };
+
+    this.roomCode = code;
+    this.maxPlayers = Math.min(10, Math.max(2, Number(serverOpts.maxPlayers) || 10));
+    this.roomConfig = {
+      code,
+      name: String(serverOpts.name || `${this.myProfile?.name || 'Player'} Room`).slice(0, 22),
+      mode: serverOpts.mode || 'arena_strike',
+      mapId: serverOpts.mapId || 'yard',
+      ruleset: serverOpts.ruleset || 'normal',
+      ranked: Boolean(serverOpts.ranked),
+      shortGame: Boolean(serverOpts.shortGame),
+      oneShot: Boolean(serverOpts.oneShot),
+      isPublic: Boolean(serverOpts.isPublic),
+      maxPlayers: this.maxPlayers
+    };
+    this.myPartyId = serverOpts.partyId || null;
+    this.hostPeerId = peer.id;
+    this.attachPeer(peer, true, this.roomConfig, this.myPartyId);
+
+    if (this.roomConfig.isPublic) {
+      peerDirectory.startRoomHeartbeat(() => ({
+        code: this.roomCode,
+        name: this.roomConfig.name,
+        mode: this.roomConfig.mode,
+        ruleset: this.roomConfig.ruleset,
+        oneShot: this.roomConfig.oneShot,
+        mapId: this.roomConfig.mapId,
+        maxPlayers: this.maxPlayers,
+        playerCount: this.getRoster().length,
+        hostPeerId: this.myId
+      }));
+    }
+
+    return { role: 'host', code, peerId: peer.id, hostId: peer.id, roomConfig: this.roomConfig };
   }
 
-  tryJoinHost(peer, hostId, timeoutMs) {
+  async joinPrivateRoom(code, queueOpts, partyId = null) {
+    this.leave();
+    const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clean) throw new Error('room_not_found');
+    const hostId = `as5-room-${clean}`;
+    return this.joinByHostPeerId(hostId, queueOpts, clean, partyId);
+  }
+
+  async joinByHostPeerId(hostId, queueOpts, code = '', partyId = null) {
+    this.leave();
+    const clientPeer = await this.createPeerWithTimeout(null, 8000);
+    const status = await this.tryJoinHost(clientPeer, hostId, 5500, partyId, 1);
+    if (status !== 'ok') {
+      try { clientPeer.destroy(); } catch (_) {}
+      throw new Error(status === 'full' ? 'room_full' : 'room_not_found');
+    }
+    this.roomCode = code || (this.roomConfig?.code || '');
+    this.myPartyId = partyId;
+    this.hostPeerId = hostId;
+    this.attachPeer(clientPeer, false, this.roomConfig || queueOpts, partyId);
+    return {
+      role: 'client',
+      code: this.roomCode,
+      peerId: clientPeer.id,
+      hostId,
+      roomConfig: this.roomConfig
+    };
+  }
+
+  tryJoinHost(peer, hostId, timeoutMs, partyId = null, partySize = 1) {
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (status) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (peer.off) peer.off('error', onPeerErr);
+        else if (peer.removeListener) peer.removeListener('error', onPeerErr);
+        resolve(status);
+      };
+      const onPeerErr = (err) => {
+        if (err && err.type === 'peer-unavailable') done('unavailable');
+      };
       const conn = peer.connect(hostId, { reliable: true });
       const timer = setTimeout(() => {
         try { conn.close(); } catch (_) {}
-        resolve(false);
+        done('timeout');
       }, timeoutMs);
 
+      peer.on('error', onPeerErr);
+
       conn.on('open', () => {
-        clearTimeout(timer);
         this.registerConn(conn);
         conn.send({
           type: 'hello',
           id: peer.id,
           token: this.sessionToken,
-          profile: this.myProfile
+          profile: this.myProfile,
+          partyId,
+          partySize
         });
-        resolve(true);
       });
-      conn.on('error', () => {
-        clearTimeout(timer);
-        resolve(false);
+
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'full') {
+          try { conn.close(); } catch (_) {}
+          done('full');
+        } else if (msg.type === 'roster') {
+          if (msg.roomConfig) {
+            this.roomConfig = msg.roomConfig;
+            this.maxPlayers = msg.roomConfig.maxPlayers || 10;
+          }
+          done('ok');
+        }
       });
+
+      conn.on('error', () => done('error'));
     });
   }
 
-  attachPeer(peer, isHostRole, queueOpts) {
+  syncMeshConns() {
+    if (!this.peer || this.peer.destroyed || !this.myId) return;
+    for (const p of this.peersMeta.values()) {
+      if (p.id !== this.myId && !this.conns.has(p.id) && this.myId < p.id) {
+        const c = this.peer.connect(p.id, { reliable: true });
+        c.on('open', () => this.registerConn(c));
+      }
+    }
+  }
+
+  attachPeer(peer, isHostRole, queueOpts, partyId = null) {
     this.peer = peer;
     this.myId = peer.id;
-    this.peersMeta.set(this.myId, {
-      id: this.myId,
-      name: this.myProfile?.name || 'Player',
-      look: this.myProfile?.look || {},
-      team: 'sun',
-      lastHb: performance.now()
-    });
+    if (isHostRole || !this.peersMeta.has(this.myId)) {
+      this.peersMeta.set(this.myId, {
+        id: this.myId,
+        name: this.myProfile?.name || 'Player',
+        look: this.myProfile?.look || {},
+        team: 'sun',
+        partyId: partyId || null,
+        lastHb: performance.now()
+      });
+    }
 
     peer.on('connection', (conn) => {
       this.registerConn(conn);
@@ -3374,21 +4555,25 @@ class PeerNetAdapter extends BaseNetAdapter {
     this.hbTimer = setInterval(() => {
       const now = performance.now();
       this.send({ type: 'hb', ts: Date.now() });
-      // Host migration check: drop peers silent > 5s
       for (const [pid, meta] of this.peersMeta.entries()) {
         if (pid === this.myId) continue;
-        if (now - meta.lastHb > 5000 && this.conns.has(pid)) {
+        if (now - meta.lastHb > 6000 && this.conns.has(pid)) {
           this.handlePeerDrop(pid);
         }
       }
     }, 3000);
 
+    this.syncMeshConns();
+
     if (isHostRole) {
-      this.emitLobby({ type: 'roster', players: this.getRoster(), queueOpts });
+      this.emitLobby({ type: 'roster', players: this.getRoster(), queueOpts, roomConfig: this.roomConfig });
     }
   }
 
   registerConn(conn) {
+    if (conn.__as5Bound) return;
+    conn.__as5Bound = true;
+
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'hb') {
@@ -3398,41 +4583,67 @@ class PeerNetAdapter extends BaseNetAdapter {
         return;
       }
       if (msg.type === 'hello') {
-        if (this.peersMeta.size >= 10) {
-          conn.send({ type: 'full' });
-          setTimeout(() => conn.close(), 150);
+        const limit = this.maxPlayers || 10;
+        const needSlots = Math.max(1, Number(msg.partySize) || 1);
+        if (this.peersMeta.size + (needSlots - 1) >= limit) {
+          try { conn.send({ type: 'full' }); } catch (_) {}
+          setTimeout(() => { try { conn.close(); } catch (_) {} }, 150);
           return;
         }
-        const sunCount = this.getRoster().filter((p) => p.team === 'sun').length;
-        const moonCount = this.getRoster().filter((p) => p.team === 'moon').length;
-        const team = sunCount <= moonCount ? 'sun' : 'moon';
+
+        // Keep party members together on the same team
+        let team = null;
+        if (msg.partyId) {
+          const mate = this.getRoster().find((p) => p.partyId === msg.partyId);
+          if (mate) {
+            const mateTeamCount = this.getRoster().filter((p) => p.team === mate.team).length;
+            if (mateTeamCount < 5 || this.roomConfig?.mode === 'sniper_shooter') team = mate.team;
+          }
+        }
+        if (!team) {
+          const sunCount = this.getRoster().filter((p) => p.team === 'sun').length;
+          const moonCount = this.getRoster().filter((p) => p.team === 'moon').length;
+          if (needSlots > 1) {
+            if (sunCount + needSlots <= 5 && sunCount <= moonCount) team = 'sun';
+            else if (moonCount + needSlots <= 5) team = 'moon';
+            else team = sunCount <= moonCount ? 'sun' : 'moon';
+          } else {
+            team = sunCount <= moonCount ? 'sun' : 'moon';
+          }
+        }
+
         this.conns.set(conn.peer, conn);
         this.peersMeta.set(conn.peer, {
           id: conn.peer,
           name: msg.profile?.name || 'Player',
           look: msg.profile?.look || {},
           team,
+          partyId: msg.partyId || null,
           lastHb: performance.now()
         });
-        // Broadcast full roster + peer IDs for full-mesh link
-        this.send({ type: 'roster', players: this.getRoster() });
-        this.emitLobby({ type: 'roster', players: this.getRoster() });
+        // Broadcast full roster + roomConfig + peer IDs for full-mesh link
+        const payload = { type: 'roster', players: this.getRoster(), roomConfig: this.roomConfig };
+        this.send(payload);
+        this.emitLobby(payload);
+        peerDirectory.pushRoomUpdate();
         return;
       }
       if (msg.type === 'roster' && Array.isArray(msg.players)) {
+        if (msg.roomConfig) {
+          this.roomConfig = msg.roomConfig;
+          this.maxPlayers = msg.roomConfig.maxPlayers || 10;
+        }
         msg.players.forEach((p) => {
           this.peersMeta.set(p.id, { ...p, lastHb: performance.now() });
-          if (p.id !== this.myId && !this.conns.has(p.id) && this.myId < p.id) {
-            const c = this.peer.connect(p.id, { reliable: true });
-            c.on('open', () => this.registerConn(c));
-          }
         });
         this.conns.set(conn.peer, conn);
-        this.emitLobby({ type: 'roster', players: this.getRoster() });
+        this.syncMeshConns();
+        this.emitLobby({ type: 'roster', players: this.getRoster(), roomConfig: this.roomConfig });
         return;
       }
       if (msg.type === 'start') {
         this.inMatch = true;
+        if (this.roomCode) peerDirectory.unregisterRoom(this.roomCode);
         this.emitLobby({ type: 'start', payload: msg });
         return;
       }
@@ -3447,7 +4658,12 @@ class PeerNetAdapter extends BaseNetAdapter {
   handlePeerDrop(peerId) {
     this.conns.delete(peerId);
     this.peersMeta.delete(peerId);
-    this.emitLobby({ type: 'roster', players: this.getRoster(), leftId: peerId });
+    if (peerId === this.hostPeerId) {
+      const ids = Array.from(this.peersMeta.keys()).sort();
+      this.hostPeerId = ids[0] || this.myId;
+    }
+    this.emitLobby({ type: 'roster', players: this.getRoster(), leftId: peerId, roomConfig: this.roomConfig });
+    peerDirectory.pushRoomUpdate();
   }
 
   getRoster() {
@@ -3455,9 +4671,8 @@ class PeerNetAdapter extends BaseNetAdapter {
   }
 
   isHost() {
-    // Lowest connected peer ID is always game host (automatic host migration)
-    const ids = Array.from(this.peersMeta.keys()).sort();
-    return ids.length === 0 || ids[0] === this.myId;
+    if (!this.hostPeerId) return true;
+    return this.hostPeerId === this.myId;
   }
 
   getPing() {
@@ -3480,6 +4695,12 @@ class PeerNetAdapter extends BaseNetAdapter {
   leave() {
     clearInterval(this.hbTimer);
     this.hbTimer = 0;
+    if (this.roomCode) peerDirectory.unregisterRoom(this.roomCode);
+    this.roomCode = '';
+    this.roomConfig = null;
+    this.maxPlayers = 10;
+    this.myPartyId = null;
+    this.hostPeerId = '';
     this.conns.forEach((c) => { try { c.close(); } catch (_) {} });
     this.conns.clear();
     this.peersMeta.clear();
@@ -3515,8 +4736,13 @@ class MatchEngine {
     this.netSendAccum = 0;
     this.burstLeft = 0;
     this.burstTimer = 0;
+    this.pendingSlot = null;
+    this.queuedJumpT = 0;
+    this.queuedReload = false;
+    this.queuedRightAction = false;
     this.reconnecting = false;
     this.gyroHandler = null;
+    this.keyHandler = null;
   }
 
   async start() {
@@ -3553,9 +4779,9 @@ class MatchEngine {
     this.initActors();
 
     this.hud = new GameHud(hudRoot, this.save, this.config, {
-      onJump: () => this.tryJump(),
-      onScope: () => this.toggleScope(),
-      onReload: () => this.startManualReload(),
+      onJump: () => this.tryJump(true),
+      onScope: () => this.handleRightAction(),
+      onReload: () => this.startManualReload(true),
       onCrouch: () => { this.local.crouched = !this.local.crouched; return this.local.crouched; },
       onSlot: (s) => this.switchSlot(s),
       onQuitRequest: () => this.confirmQuit(),
@@ -3565,6 +4791,7 @@ class MatchEngine {
 
     this.syncWeaponVisual();
     this.attachGyro();
+    this.attachKeyboard();
     this.bindNetMessages();
 
     this.onResize = () => {
@@ -3608,7 +4835,9 @@ class MatchEngine {
       sunScore: 0,
       moonScore: 0,
       lossStreakSun: 0,
-      lossStreakMoon: 0
+      lossStreakMoon: 0,
+      roundSunDeaths: 0,
+      roundMoonDeaths: 0
     };
   }
 
@@ -3642,11 +4871,13 @@ class MatchEngine {
         primaryId: defaultPrim,
         sidearmId: isSniper ? null : 'pop',
         activeSlot: defaultPrim ? 1 : 2,
+        slotAmmo: {},
         mag: 0,
         reserve: 0,
         reloadingT: 0,
         fireCd: 0,
         boltCooldown: 0,
+        smashCd: 0,
         jumpCd: 0,
         landRecoverT: 0,
         stopRecoverT: 0,
@@ -3654,6 +4885,7 @@ class MatchEngine {
         scopeIdx: 0,
         streak: 0,
         kills: 0,
+        roundKills: 0,
         deaths: 0,
         damage: 0,
         lastDamagedAt: 0,
@@ -3757,10 +4989,18 @@ class MatchEngine {
   }
 
   resetActorAmmo(actor) {
+    const pW = actor.primaryId ? WEAPONS[actor.primaryId] : null;
+    const sW = actor.sidearmId ? WEAPONS[actor.sidearmId] : null;
+    actor.slotAmmo = {
+      1: pW ? { mag: pW.magSize, reserve: pW.reserve } : { mag: 0, reserve: 0 },
+      2: sW ? { mag: sW.magSize, reserve: sW.reserve } : { mag: 0, reserve: 0 },
+      3: { mag: 0, reserve: 0 }
+    };
     const w = this.getActiveWeapon(actor);
+    const cur = actor.slotAmmo[actor.activeSlot] || { mag: w.magSize, reserve: w.reserve };
     actor.currentWeapon = w;
-    actor.mag = w.magSize;
-    actor.reserve = w.reserve;
+    actor.mag = cur.mag;
+    actor.reserve = cur.reserve;
     actor.reloadingT = 0;
   }
 
@@ -3772,25 +5012,57 @@ class MatchEngine {
     this.local.scopeIdx = 0;
     this.camera.fov = 75;
     this.camera.updateProjectionMatrix();
-    this.hud.setScope(1.0);
+    this.hud.setScope(1.0, w.category);
+    const sniperFrac = w.category === 'sniper' ? Math.max(0, 1 - this.local.boltCooldown / 1.5) : 1;
+    this.hud.updateVitals(this.local, sniperFrac, this.local.activeSlot, this.local.smashCd);
   }
 
   resetScope() {
     this.local.scopeIdx = 0;
     this.camera.fov = 75;
     this.camera.updateProjectionMatrix();
-    this.hud?.setScope(1.0);
+    this.hud?.setScope(1.0, 'rifle');
   }
 
   switchSlot(slot) {
-    if (slot === 1 && !this.local.primaryId) return;
-    if (slot === 2 && !this.local.sidearmId) return;
-    this.local.activeSlot = slot;
-    this.local.reloadingT = 0;
+    const p = this.local;
+    if (!p) { this.pendingSlot = slot; return false; }
+    if (slot === 1 && !p.primaryId) return false;
+    if (slot === 2 && !p.sidearmId) return false;
+    if (slot !== 1 && slot !== 2 && slot !== 3) return false;
+
+    this.pendingSlot = null;
+    if (!p.slotAmmo) p.slotAmmo = {};
+    // Preserve current slot ammo instead of refilling on swap
+    p.slotAmmo[p.activeSlot] = { mag: p.mag, reserve: p.reserve };
+
+    // Never block weapon switch while moving, firing, or reloading
+    p.activeSlot = slot;
+    p.reloadingT = 0;
+    const w = this.getActiveWeapon(p);
+    p.fireCd = w.equipTime || 0;
     this.burstLeft = 0;
-    this.resetActorAmmo(this.local);
+    this.queuedReload = false;
+
+    if (!p.slotAmmo[slot]) {
+      p.slotAmmo[slot] = { mag: w.magSize, reserve: w.reserve };
+    }
+    p.currentWeapon = w;
+    p.mag = p.slotAmmo[slot].mag;
+    p.reserve = p.slotAmmo[slot].reserve;
+
     this.syncWeaponVisual();
-    audio.playClick(1.1);
+    audio.playSwitch();
+    return true;
+  }
+
+  handleRightAction() {
+    const w = this.getActiveWeapon(this.local);
+    if (w && w.slot === 2) {
+      this.trySmash(true);
+    } else {
+      this.toggleScope();
+    }
   }
 
   toggleScope() {
@@ -3801,27 +5073,86 @@ class MatchEngine {
     const z = zooms[this.local.scopeIdx];
     this.camera.fov = Math.round(75 / z);
     this.camera.updateProjectionMatrix();
-    this.hud.setScope(z);
+    this.hud.setScope(z, w.category);
     audio.playClick(1.15);
   }
 
-  tryJump() {
-    if (!this.local.alive || !this.local.grounded || this.local.jumpCd > 0) return;
+  trySmash(allowBuffer = false) {
+    const p = this.local;
+    const w = this.getActiveWeapon(p);
+    if (!p.alive || !w || w.slot !== 2) return false;
+    const freezeInSpawn = this.config.mode === 'arena_strike' && this.roundState.phase === 'buy';
+    if (freezeInSpawn) return false;
+    if (p.smashCd > 0) return false;
+    if (p.reloadingT > 0) {
+      if (allowBuffer) this.queuedRightAction = true;
+      return false;
+    }
+    this.queuedRightAction = false;
+    if (p.mag <= 0) {
+      p.fireCd = 0.25;
+      audio.playDryClick();
+      return false;
+    }
+
+    const count = Math.min(5, p.mag);
+    const wCfg = getWeaponConfig(this.save, w.id);
+    p.smashCd = 1.2;
+    p.fireCd = 0.28;
+    this.burstLeft = 0;
+
+    this.fpRig.triggerFire(false);
+    audio.playShot(w.id, 0, 0, false);
+    vibratePulse(26, this.save.settings.haptics);
+
+    for (let i = 0; i < count; i++) {
+      this.executeShot(w, wCfg, { extraSpread: 6.5, silent: true, noRecoil: i > 0 });
+    }
+    if (p.slotAmmo) p.slotAmmo[p.activeSlot] = { mag: p.mag, reserve: p.reserve };
+    return true;
+  }
+
+  tryJump(allowBuffer = false) {
+    if (!this.local.alive) return false;
+    if (!this.local.grounded || this.local.jumpCd > 0) {
+      if (allowBuffer) this.queuedJumpT = 0.14;
+      return false;
+    }
+    this.queuedJumpT = 0;
     const rules = getMovementRules(this.config.ruleset);
     this.local.vy = rules.jumpVel;
     this.local.grounded = false;
     this.local.jumpCd = rules.jumpCooldown;
     audio.playFootstep(0, 0, false);
+    return true;
   }
 
-  startManualReload() {
+  startManualReload(allowBuffer = false) {
     const w = this.getActiveWeapon(this.local);
-    if (!this.local.alive || w.fireMode === 'melee') return;
-    if (this.local.reloadingT > 0 || this.local.mag >= w.magSize || this.local.reserve <= 0) return;
+    if (!this.local.alive || w.fireMode === 'melee') return false;
+    if (this.local.mag >= w.magSize || this.local.reserve <= 0) return false;
+    if (this.local.reloadingT > 0) {
+      if (allowBuffer) this.queuedReload = true;
+      return false;
+    }
+    this.queuedReload = false;
     this.burstLeft = 0;
     this.local.reloadingT = w.reloadTime;
     this.fpRig.triggerReload(w.reloadTime);
-    audio.playReload();
+    audio.playReload(w.id);
+    return true;
+  }
+
+  attachKeyboard() {
+    this.keyHandler = (e) => {
+      if (!this.running || e.repeat) return;
+      if (e.key === '1') this.switchSlot(1);
+      else if (e.key === '2') this.switchSlot(2);
+      else if (e.key === '3') this.switchSlot(3);
+      else if (e.key === 'r' || e.key === 'R') this.startManualReload(true);
+      else if (e.key === ' ') { e.preventDefault(); this.tryJump(true); }
+    };
+    window.addEventListener('keydown', this.keyHandler);
   }
 
   attachGyro() {
@@ -3922,6 +5253,8 @@ class MatchEngine {
 
   endArenaRound(winner) {
     const rs = this.roundState;
+    const winnerDeaths = winner === 'sun' ? (rs.roundSunDeaths || 0) : (rs.roundMoonDeaths || 0);
+    const isFlawless = winnerDeaths === 0;
     if (winner === 'sun') {
       rs.sunScore++;
       rs.lossStreakSun = 0;
@@ -3944,11 +5277,15 @@ class MatchEngine {
     }
 
     rs.round++;
+    rs.roundSunDeaths = 0;
+    rs.roundMoonDeaths = 0;
     const halfRound = Math.ceil(rs.maxRounds / 2) + 1;
     const swapSides = rs.round === halfRound;
 
+    const wonLocalRound = this.local && this.local.team === winner;
     this.actors.forEach((a, idx) => {
       if (swapSides) a.team = a.team === 'sun' ? 'moon' : 'sun';
+      a.roundKills = 0;
       const won = a.team === winner;
       const streakBonus = a.team === 'sun' ? rs.lossStreakSun : rs.lossStreakMoon;
       const reward = won ? ECONOMY.WIN_REWARD : ECONOMY.LOSS_REWARD + (streakBonus - ECONOMY.LOSS_STREAK_STEP);
@@ -3967,7 +5304,10 @@ class MatchEngine {
     rs.phase = 'buy';
     rs.timer = 20;
     this.syncWeaponVisual();
-    this.hud.pushPersonalKillFeed(winner === this.local.team ? t('round_win', this.lang) : t('round_loss', this.lang));
+    this.hud.pushPersonalKillFeed(wonLocalRound ? t('round_win', this.lang) : t('round_loss', this.lang));
+    if (isFlawless && wonLocalRound) {
+      this.hud.showKillBanner([t('banner_flawless', this.lang)]);
+    }
     this.broadcastRoundState();
   }
 
@@ -3979,9 +5319,10 @@ class MatchEngine {
 
   updateLocalPlayer(dt, nowMs) {
     const p = this.local;
-    const w = this.getActiveWeapon(p);
+    if (this.pendingSlot !== null) this.switchSlot(this.pendingSlot);
+    let w = this.getActiveWeapon(p);
     const rules = getMovementRules(this.config.ruleset);
-    const wCfg = getWeaponConfig(this.save, w.id);
+    let wCfg = getWeaponConfig(this.save, w.id);
 
     // Look delta + sensitivity + Normal aim assist
     const look = this.hud.consumeLookDelta();
@@ -3998,8 +5339,13 @@ class MatchEngine {
     if (p.jumpCd > 0) p.jumpCd = Math.max(0, p.jumpCd - dt);
     if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
     if (p.boltCooldown > 0) p.boltCooldown = Math.max(0, p.boltCooldown - dt);
+    if (p.smashCd > 0) p.smashCd = Math.max(0, p.smashCd - dt);
     if (p.landRecoverT > 0) p.landRecoverT = Math.max(0, p.landRecoverT - dt);
     if (p.stopRecoverT > 0) p.stopRecoverT = Math.max(0, p.stopRecoverT - dt);
+    if (this.queuedJumpT > 0) {
+      this.queuedJumpT = Math.max(0, this.queuedJumpT - dt);
+      if (p.grounded && p.jumpCd <= 0) this.tryJump(false);
+    }
 
     if (p.reloadingT > 0) {
       p.reloadingT -= dt;
@@ -4009,7 +5355,12 @@ class MatchEngine {
         const take = Math.min(need, p.reserve);
         p.mag += take;
         p.reserve -= take;
+        if (p.slotAmmo) p.slotAmmo[p.activeSlot] = { mag: p.mag, reserve: p.reserve };
+        if (this.queuedRightAction && w.slot === 2) this.trySmash(false);
+        this.queuedRightAction = false;
       }
+    } else if (this.queuedReload) {
+      this.startManualReload(false);
     }
 
     // Movement
@@ -4041,7 +5392,9 @@ class MatchEngine {
     movePlayerCapsule(p, moveX * dt, moveZ * dt, dt, this.world);
     if (!wasGrounded && p.grounded) {
       p.landRecoverT = rules.landSlowTime > 0 ? 0.25 : 0;
+      this.fpRig.triggerLand();
       audio.playFootstep(0, 0, false);
+      if (this.queuedJumpT > 0 && p.jumpCd <= 0) this.tryJump(false);
     }
 
     // Footstep sound (silent when walking or crouching in Pro)
@@ -4102,7 +5455,7 @@ class MatchEngine {
     this.camera.rotation.y = p.yaw;
     this.camera.rotation.x = p.pitch;
 
-    this.fpRig.update(dt, curSpd, zoom > 1.05);
+    this.fpRig.update(dt, curSpd, zoom > 1.05, p.grounded, p.vy, look.dx, look.dy);
 
     // Send quantized network state at 12 Hz
     if (this.config.online && this.net) {
@@ -4129,7 +5482,7 @@ class MatchEngine {
   tryLocalFire(w, wCfg) {
     const p = this.local;
     if (p.reloadingT > 0 || p.fireCd > 0) return;
-    if (this.config.mode === 'sniper_shooter' && p.boltCooldown > 0) return;
+    if (w.category === 'sniper' && p.boltCooldown > 0) return;
 
     if (w.fireMode !== 'melee' && p.mag <= 0) {
       p.fireCd = 0.25;
@@ -4137,8 +5490,8 @@ class MatchEngine {
       return;
     }
 
-    p.fireCd = w.fireInterval;
-    if (this.config.mode === 'sniper_shooter') p.boltCooldown = 4.0;
+    p.fireCd = w.category === 'sniper' ? 1.5 : w.fireInterval;
+    if (w.category === 'sniper') p.boltCooldown = 1.5;
     this.executeShot(w, wCfg);
 
     if (w.fireMode === 'burst3' && p.mag > 0) {
@@ -4147,20 +5500,23 @@ class MatchEngine {
     }
   }
 
-  executeShot(w, wCfg) {
+  executeShot(w, wCfg, opts = {}) {
     const p = this.local;
     if (w.fireMode !== 'melee') {
       if (p.mag <= 0) return;
       p.mag--;
+      if (p.slotAmmo) p.slotAmmo[p.activeSlot] = { mag: p.mag, reserve: p.reserve };
     }
 
-    this.fpRig.triggerFire(w.fireMode === 'bolt' || w.fireMode === 'pump');
-    if (w.fireMode === 'melee') this.fpRig.triggerSlash();
-    audio.playShot(w.category, 0, 0, false);
-    vibratePulse(18, this.save.settings.haptics);
+    if (!opts.silent) {
+      this.fpRig.triggerFire(w.fireMode === 'bolt' || w.fireMode === 'pump');
+      if (w.fireMode === 'melee') this.fpRig.triggerSlash();
+      audio.playShot(w.id, 0, 0, false);
+      vibratePulse(18, this.save.settings.haptics);
+    }
 
     const pellets = w.pellets || 1;
-    const spreadDeg = computeSpreadDegrees(w, p, this.config.ruleset);
+    const spreadDeg = computeSpreadDegrees(w, p, this.config.ruleset) + (opts.extraSpread || 0);
     const origin = { x: p.x, y: p.y + (p.crouched ? 1.0 : 1.62), z: p.z };
 
     // Forward vector from camera yaw/pitch
@@ -4202,9 +5558,11 @@ class MatchEngine {
       }
     }
 
-    p.sprayCount++;
-    p.pitch = Math.min(1.45, p.pitch + (w.recoil?.pitch || 1) * 0.008);
-    p.yaw += (Math.random() - 0.5) * (w.recoil?.yaw || 0.4) * 0.01;
+    if (!opts.noRecoil) {
+      p.sprayCount++;
+      p.pitch = Math.min(1.45, p.pitch + (w.recoil?.pitch || 1) * 0.008);
+      p.yaw += (Math.random() - 0.5) * (w.recoil?.yaw || 0.4) * 0.01;
+    }
   }
 
   computeKillTags(killer, victim, res, weapon) {
@@ -4222,7 +5580,12 @@ class MatchEngine {
     if (this.multiKill.count === 2) tags.push('DOUBLE');
     if (this.multiKill.count === 3) tags.push('TRIPLE');
     if (this.multiKill.count === 4) tags.push('QUAD');
-    if (this.multiKill.count >= 5) tags.push('PENTA');
+    const nextRoundKills = (killer.roundKills || 0) + 1;
+    if (this.config.mode === 'arena_strike' && nextRoundKills >= 5) {
+      tags.unshift(t('banner_ace', this.lang));
+    } else if (this.multiKill.count >= 5) {
+      tags.unshift(t('banner_ace', this.lang));
+    }
     return tags;
   }
 
@@ -4232,9 +5595,14 @@ class MatchEngine {
     victim.bonusHp = 0;
     victim.bonusTimer = 0;
     if (this.config.mode === 'sniper_shooter') victim.respawnT = 3.0;
+    if (this.config.mode === 'arena_strike' && this.roundState) {
+      if (victim.team === 'sun') this.roundState.roundSunDeaths = (this.roundState.roundSunDeaths || 0) + 1;
+      else if (victim.team === 'moon') this.roundState.roundMoonDeaths = (this.roundState.roundMoonDeaths || 0) + 1;
+    }
 
     if (killer) {
       killer.kills++;
+      killer.roundKills = (killer.roundKills || 0) + 1;
       killer.streak++;
       if (this.config.mode === 'sniper_shooter' && !this.config.oneShot) {
         killer.bonusHp = 50;
@@ -4254,6 +5622,7 @@ class MatchEngine {
       this.hud.pushPersonalKillFeed(`You > ${victim.name}${tags.length ? ' [' + tags[0] + ']' : ''}`);
       this.hud.showKillBanner(tags);
       audio.playTagChime(tags.length, this.save.settings.killMarker.sound);
+      audio.playWeaponKill(killer.currentWeapon?.id, tags.includes('HEADSHOT'));
       vibratePulse([25, 25, 35], this.save.settings.haptics);
     } else if (victim.isLocal) {
       this.matchStats.deaths++;
@@ -4303,20 +5672,27 @@ class MatchEngine {
           ruleset: this.config.ruleset,
           difficulty: this.config.difficulty || 'normal',
           freezeInSpawn: freeze
-        }, (bot, w, dir) => {
+        }, (bot, w, dir, fireOpts = {}) => {
           const dist = Math.hypot(bot.x - this.local.x, bot.z - this.local.z);
-          audio.playShot(w.category, dist, 0, !hasLineOfSight(this.local.x, this.local.y + 1.5, this.local.z, bot.x, bot.y + 1.5, bot.z, this.world));
+          audio.playShot(w.id, dist, 0, !hasLineOfSight(this.local.x, this.local.y + 1.5, this.local.z, bot.x, bot.y + 1.5, bot.z, this.world));
           const res = fireHitscanRay({ x: bot.x, y: bot.y + 1.5, z: bot.z }, dir, bot, this.actors, this.world, w, this.config.ruleset, this.config.mode, this.config.oneShot);
           this.fx.spawnTracer(bot.x, bot.y + 1.4, bot.z, res.endPos.x, res.endPos.y, res.endPos.z, '#fb923c');
           if (res.hitActor) {
+            let zone = res.zone;
+            let rawDmg = res.dmg;
+            if (zone === 'head' && fireOpts.allowHeadshot === false) {
+              zone = 'body';
+              rawDmg = computeShotDamage(w, 'body', res.dist, res.passedThin, this.config.ruleset, this.config.mode, this.config.oneShot);
+            }
+            const dmg = this.config.oneShot ? rawDmg : Math.max(1, Math.round(rawDmg * (fireOpts.damageMult ?? 1.0)));
             if (this.config.online && !res.hitActor.isLocal && !res.hitActor.isBot) {
-              this.net.send({ type: 'hit', to: res.hitActor.id, fromBot: bot.id, dmg: res.dmg, zone: res.zone, wId: w.id, dist: Math.round(res.dist), thin: res.passedThin });
+              this.net.send({ type: 'hit', to: res.hitActor.id, fromBot: bot.id, dmg, zone, wId: w.id, dist: Math.round(res.dist), thin: res.passedThin });
             } else {
-              const out = applyDamageToTarget(res.hitActor, res.dmg, res.zone, this.config.mode, this.config.ruleset, this.config.oneShot);
+              const out = applyDamageToTarget(res.hitActor, dmg, zone, this.config.mode, this.config.ruleset, this.config.oneShot);
               if (res.hitActor.isLocal) this.hud.showDamageFlash();
               if (out.killed) {
-                this.onActorKilled(bot, res.hitActor, res.zone === 'head' ? ['HEADSHOT'] : []);
-                if (this.config.online) this.net.send({ type: 'kill', killerId: bot.id, victimId: res.hitActor.id, zone: res.zone });
+                this.onActorKilled(bot, res.hitActor, zone === 'head' ? ['HEADSHOT'] : []);
+                if (this.config.online) this.net.send({ type: 'kill', killerId: bot.id, victimId: res.hitActor.id, zone });
               }
             }
           }
@@ -4360,8 +5736,9 @@ class MatchEngine {
 
   syncHud(dt) {
     const p = this.local;
-    const sniperFrac = this.config.mode === 'sniper_shooter' ? Math.max(0, 1 - p.boltCooldown / 4.0) : 1;
-    this.hud.updateVitals(p, sniperFrac, p.activeSlot);
+    const w = this.getActiveWeapon(p);
+    const sniperFrac = w && w.category === 'sniper' ? Math.max(0, 1 - p.boltCooldown / 1.5) : 1;
+    this.hud.updateVitals(p, sniperFrac, p.activeSlot, p.smashCd);
     if (this.perf.sample(dt)) {
       const pingVal = this.config.online && this.net?.getPing ? this.net.getPing() : 0;
       const ping = this.config.online && this.net?.getPing ? ` | ${pingVal}ms` : '';
@@ -4563,6 +5940,7 @@ class MatchEngine {
     this.running = false;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.onResize);
+    if (this.keyHandler) window.removeEventListener('keydown', this.keyHandler);
     if (this.gyroHandler) window.removeEventListener('devicemotion', this.gyroHandler);
     if (this.unsubNet) this.unsubNet();
     if (this.unsubLobby) this.unsubLobby();
@@ -5107,26 +6485,22 @@ function showWeaponsScreen(onBack) {
 
     const tabHost = document.getElementById('wp-tab-body');
     if (activeTab === 'skin') {
+      const equipTxt = w.equipTime ? `${w.equipTime}s` : '0.2s';
+      const zoomTxt = (w.scopeZooms && w.scopeZooms.length > 1) ? `${w.scopeZooms[1]}x${w.scopeZooms[2] ? ' / ' + w.scopeZooms[2] + 'x' : ''}` : '—';
       tabHost.innerHTML = `
-        <div class="grid-2" style="margin-bottom:8px;">
-          ${SKIN_PRESETS.map((p) => `<button data-skin="${p.id}" class="btn ${!cfg.useCustom && cfg.skinId === p.id ? 'btn-primary' : ''}" style="border-left:6px solid ${p.rarity}">${p.name}</button>`).join('')}
+        <div class="panel" style="margin-bottom:8px;">
+          <div style="font-weight:800;color:#f8fafc;margin-bottom:4px;">${w.id === 'arenful' ? 'Matte Black + Orange Trim' : 'Matte Black'}</div>
+          <div style="font-size:12px;color:var(--muted);">${t('skin_default_only', lang)}</div>
         </div>
-        <div class="setting-row"><span>Custom Colors</span><div style="display:flex;gap:6px;"><input id="sk-base" type="color" value="${cfg.customBase}"><input id="sk-acc" type="color" value="${cfg.customAccent}"></div></div>
-        <div class="setting-row"><span>Pattern / Finish</span><div style="display:flex;gap:6px;">
-          <select id="sk-pat" class="select-field" style="width:auto;">${['solid','stripes','grid','cracks','camo','pixel'].map((x) => `<option value="${x}" ${cfg.pattern === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-          <select id="sk-fin" class="select-field" style="width:auto;">${['matte','glossy','metallic'].map((x) => `<option value="${x}" ${cfg.finish === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-        </div></div>
+        <div class="grid-2" style="font-size:12px;">
+          <div class="setting-row"><span>Price</span><strong>$${w.price}</strong></div>
+          <div class="setting-row"><span>Fire Mode</span><strong>${w.fireMode.toUpperCase()}</strong></div>
+          <div class="setting-row"><span>Damage (H/B/L)</span><strong>${w.damage.head} / ${w.damage.body} / ${w.damage.leg}</strong></div>
+          <div class="setting-row"><span>Ammo</span><strong>${w.magSize} / ${w.reserve}</strong></div>
+          <div class="setting-row"><span>Fire / Reload</span><strong>${w.fireInterval}s / ${w.reloadTime}s</strong></div>
+          <div class="setting-row"><span>Equip / Scope</span><strong>${equipTxt} / ${zoomTxt}</strong></div>
+        </div>
       `;
-      tabHost.querySelectorAll('[data-skin]').forEach((b) => {
-        b.onclick = () => {
-          setCfg((c) => { c.skinId = b.getAttribute('data-skin'); c.useCustom = false; });
-          render();
-        };
-      });
-      document.getElementById('sk-base').onchange = (e) => setCfg((c) => { c.customBase = e.target.value; c.useCustom = true; });
-      document.getElementById('sk-acc').onchange = (e) => setCfg((c) => { c.customAccent = e.target.value; c.useCustom = true; });
-      document.getElementById('sk-pat').onchange = (e) => setCfg((c) => { c.pattern = e.target.value; c.useCustom = true; });
-      document.getElementById('sk-fin').onchange = (e) => setCfg((c) => { c.finish = e.target.value; c.useCustom = true; });
     } else if (activeTab === 'acc') {
       tabHost.innerHTML = `
         ${Object.keys(ACCESSORY_OPTIONS).map((k) => `
@@ -5494,31 +6868,136 @@ function showSettingsScreen(onBack, onReplayTutorial) {
 }
 
 // ===== src/ui/playMenu.js =====
-// Play flow: Mode picker -> Single Player / Multiplayer -> Queue / Private Room / Lobby 3s Countdown -> MatchEngine -> Results.
+// Play flow: Single Player / Multiplayer -> Party (max 5), Find Server, Create Server, Join by Code, Match Lobby, Countdown, Results.
 
-function showPlayMenu(onBack) {
+function buildShareUrl(param, code) {
+  try {
+    const u = new URL(window.location.href);
+    u.search = `?${param}=${encodeURIComponent(code)}`;
+    return u.toString();
+  } catch (_) {
+    return code;
+  }
+}
+
+function copyTextFallback(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(() => false);
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    return Promise.resolve(true);
+  } catch (_) {
+    return Promise.resolve(false);
+  }
+}
+
+function escHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderCodeActionsHtml(code, labelText, lang) {
+  return `
+    <div class="code-box">
+      <div style="font-size:11px;color:var(--muted);">${escHtml(labelText)}</div>
+      <div class="code-value">${escHtml(code)}</div>
+      <div class="code-actions">
+        <button id="btn-copy-code" class="btn">${t('copy_code', lang)}</button>
+        <button id="btn-share-code" class="btn btn-primary">${t('share_code', lang)}</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireCodeButtons(code, param, lang) {
+  const copyBtn = document.getElementById('btn-copy-code');
+  const shareBtn = document.getElementById('btn-share-code');
+  const shareUrl = buildShareUrl(param, code);
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      audio.playClick(1.1);
+      await copyTextFallback(code);
+      copyBtn.textContent = t('copied_code', lang);
+      setTimeout(() => { if (copyBtn) copyBtn.textContent = t('copy_code', lang); }, 1500);
+    };
+  }
+  if (shareBtn) {
+    shareBtn.onclick = async () => {
+      audio.playClick(1.15);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Arena Strike', text: `Arena Strike (${code})`, url: shareUrl });
+          return;
+        } catch (_) {}
+      }
+      await copyTextFallback(shareUrl);
+      shareBtn.textContent = t('copied_code', lang);
+      setTimeout(() => { if (shareBtn) shareBtn.textContent = t('share_code', lang); }, 1500);
+    };
+  }
+}
+
+function showPlayMenu(onBack, initialInvite = null) {
   const screen = document.getElementById('screen-sub');
   const save = loadSave();
   const lang = save.language;
   const maps = getMapList();
 
   let state = {
-    mode: 'arena_strike', // 'sniper_shooter' | 'arena_strike'
-    network: 'single',    // 'single' | 'multi'
+    mode: 'arena_strike',
+    network: initialInvite ? 'multi' : 'single',
     difficulty: 'normal',
     botCount: 9,
     mapId: 'yard',
-    queueType: 'unranked', // 'ranked' | 'unranked' | 'short'
+    queueType: 'unranked',
     oneShot: false
   };
 
   const net = new PeerNetAdapter();
+  let unsubParty = null;
+
+  const showErrorCard = (msg, retryFn, fallbackOpts = null) => {
+    screen.classList.remove('hidden');
+    screen.innerHTML = `
+      <div class="card-panel" style="margin:auto;text-align:center;">
+        <h3 style="margin-top:0;color:#f87171">${msg}</h3>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+          <button id="err-back" class="btn">${t('back', lang)}</button>
+          ${retryFn ? `<button id="err-retry" class="btn btn-primary">${t('retry', lang)}</button>` : ''}
+          <button id="err-bots" class="btn">${t('practice_bots', lang)}</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('err-back').onclick = () => {
+      if (partyMgr.isActive()) openPartyView();
+      else renderSetup();
+    };
+    if (document.getElementById('err-retry')) {
+      document.getElementById('err-retry').onclick = retryFn;
+    }
+    document.getElementById('err-bots').onclick = () => {
+      const o = fallbackOpts || { mode: state.mode, ruleset: loadSave().ruleset || 'normal', oneShot: state.oneShot };
+      launchMatch({ ...o, mapId: state.mapId || 'yard', seed: 1337, online: false, ranked: false, difficulty: 'normal', botCount: 9 });
+    };
+  };
 
   const launchMatch = (matchCfg) => {
     screen.classList.add('hidden');
     const engine = new MatchEngine(matchCfg, matchCfg.online ? net : null, (result) => {
       net.leave();
       if (result && result.finished) showResults(result, () => launchMatch(matchCfg));
+      else if (partyMgr.isActive()) openPartyView();
       else onBack();
     });
     engine.start();
@@ -5542,16 +7021,336 @@ function showPlayMenu(onBack) {
           </div>
         ` : ''}
         <div class="row-between" style="margin-top:16px;">
-          <button id="res-menu" class="btn">${t('main_menu', lang)}</button>
+          <button id="res-menu" class="btn">${partyMgr.isActive() ? t('party_lobby', lang) : t('main_menu', lang)}</button>
           <button id="res-again" class="btn btn-primary">${t('play_again', lang)}</button>
         </div>
       </div>
     `;
-    document.getElementById('res-menu').onclick = () => { screen.classList.add('hidden'); onBack(); };
-    document.getElementById('res-again').onclick = onPlayAgain;
+    document.getElementById('res-menu').onclick = () => {
+      if (partyMgr.isActive()) openPartyView();
+      else {
+        if (unsubParty) { unsubParty(); unsubParty = null; }
+        screen.classList.add('hidden');
+        onBack();
+      }
+    };
+    document.getElementById('res-again').onclick = () => {
+      if (partyMgr.isActive()) openPartyView();
+      else onPlayAgain();
+    };
+  };
+
+  const attachPartyListener = () => {
+    if (unsubParty) unsubParty();
+    unsubParty = partyMgr.onUpdate((evt) => {
+      if (evt.type === 'party_go' && evt.payload) {
+        const pg = evt.payload;
+        if (pg.action === 'room' && pg.roomCode) {
+          startMatchmaking('join_room', pg.roomCode, pg.queueOpts, partyMgr.code, true);
+        } else if (pg.action === 'host' && pg.hostPeerId) {
+          startMatchmaking('join_host', pg.hostPeerId, pg.queueOpts, pg.partyId || partyMgr.code, false);
+        }
+      } else if (evt.type === 'party_disbanded') {
+        showErrorCard(t('party_disbanded', lang), null);
+      } else if (evt.type === 'party_roster' && document.getElementById('party-members-list')) {
+        renderPartyMembersList(evt.members);
+      }
+    });
+  };
+
+  const renderPartyMembersList = (members) => {
+    const host = document.getElementById('party-members-list');
+    const cnt = document.getElementById('party-count-badge');
+    if (cnt) cnt.textContent = `${members.length} / 5`;
+    if (!host) return;
+    host.innerHTML = members.map((m) => `
+      <div class="party-member">
+        <span><strong>${escHtml(m.name)}</strong></span>
+        <span style="font-size:11px;color:${m.isLeader ? '#facc15' : '#94a3b8'};">${m.isLeader ? '★ ' + t('party_leader', lang) : ''}</span>
+      </div>
+    `).join('');
+  };
+
+  const openPartyView = async (createIfMissing = false) => {
+    attachPartyListener();
+    if (createIfMissing && !partyMgr.isActive()) {
+      screen.innerHTML = `<div class="card-panel" style="margin:auto;text-align:center;"><h3>${t('party_lobby', lang)}</h3><p>${t('joining_label', lang)}</p></div>`;
+      try {
+        const fresh = loadSave();
+        await partyMgr.createParty({ name: fresh.nickname || 'Player', look: fresh.character });
+      } catch (_) {
+        showErrorCard(t('online_unavail', lang), () => openPartyView(true));
+        return;
+      }
+    }
+
+    const activeRuleset = state.queueType === 'ranked' ? 'pro' : (loadSave().ruleset || 'normal');
+    screen.classList.remove('hidden');
+    screen.innerHTML = `
+      <header class="sub-topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="pt-back" class="btn">${t('back', lang)}</button>
+          <h2 style="margin:0">${t('party_lobby', lang)}</h2>
+        </div>
+        <span id="party-count-badge" class="btn btn-primary">${partyMgr.members.length} / 5</span>
+      </header>
+      <div class="sub-body">
+        <div class="sub-scroll">
+          ${renderCodeActionsHtml(partyMgr.code, t('party_code_label', lang), lang)}
+          <div style="font-weight:800;font-size:13px;">${t('party_members', lang)}</div>
+          <div id="party-members-list" class="party-list"></div>
+          <button id="pt-leave" class="btn btn-pro active" style="margin-top:auto;">${t('party_leave', lang)}</button>
+        </div>
+        <div class="sub-scroll">
+          <div class="grid-2">
+            <button id="pt-m-arena" class="btn ${state.mode==='arena_strike'?'btn-primary':''}">${t('mode_arena', lang)}</button>
+            <button id="pt-m-sniper" class="btn ${state.mode==='sniper_shooter'?'btn-primary':''}">${t('mode_sniper', lang)}</button>
+          </div>
+          <div class="setting-row"><span>${t('map_label', lang)}</span>
+            <select id="pt-map" class="select-field" style="width:auto;">
+              ${maps.map((m) => `<option value="${m.id}" ${state.mapId===m.id?'selected':''}>${t(m.nameKey, lang)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="setting-row"><span>${t('oneshot_toggle', lang)}</span><input id="pt-one" type="checkbox" ${state.oneShot?'checked':''}></div>
+          ${partyMgr.isLeader ? `
+            <button id="pt-priv" class="btn btn-primary">${t('party_private', lang)}</button>
+            <button id="pt-pub" class="btn">${t('party_public', lang)}</button>
+          ` : `
+            <p style="color:var(--muted);font-size:13px;margin:auto 0;">${t('party_wait_leader', lang)}</p>
+          `}
+        </div>
+      </div>
+    `;
+
+    renderPartyMembersList(partyMgr.members);
+    wireCodeButtons(partyMgr.code, 'party', lang);
+
+    document.getElementById('pt-back').onclick = () => renderSetup();
+    document.getElementById('pt-leave').onclick = () => {
+      partyMgr.leaveParty();
+      renderSetup();
+    };
+    document.getElementById('pt-m-arena').onclick = () => { state.mode = 'arena_strike'; openPartyView(); };
+    document.getElementById('pt-m-sniper').onclick = () => { state.mode = 'sniper_shooter'; openPartyView(); };
+    document.getElementById('pt-map').onchange = (e) => { state.mapId = e.target.value; };
+    document.getElementById('pt-one').onchange = (e) => { state.oneShot = e.target.checked; };
+
+    const privBtn = document.getElementById('pt-priv');
+    if (privBtn) {
+      privBtn.onclick = () => {
+        const qOpts = { mode: state.mode, mapId: state.mapId, ranked: false, shortGame: false, ruleset: activeRuleset, oneShot: state.oneShot, isPublic: false, maxPlayers: 10, name: `${loadSave().nickname || 'Party'}'s Party` };
+        startMatchmaking('party_private', '', qOpts, partyMgr.code, true);
+      };
+    }
+    const pubBtn = document.getElementById('pt-pub');
+    if (pubBtn) {
+      pubBtn.onclick = () => {
+        const qOpts = { mode: state.mode, ranked: state.queueType === 'ranked', shortGame: state.queueType === 'short', ruleset: activeRuleset, oneShot: state.oneShot };
+        startMatchmaking('party_public', '', qOpts, partyMgr.code, false);
+      };
+    }
+  };
+
+  const openFindServerView = async () => {
+    screen.classList.remove('hidden');
+    screen.innerHTML = `
+      <header class="sub-topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="fs-back" class="btn">${t('back', lang)}</button>
+          <h2 style="margin:0">${t('server_browser_title', lang)}</h2>
+        </div>
+        <button id="fs-refresh" class="btn btn-primary">${t('refresh', lang)}</button>
+      </header>
+      <div class="sub-scroll" style="flex:1;margin-top:10px;" id="fs-list">
+        <p style="color:var(--muted)">${t('searching_servers', lang)}</p>
+      </div>
+    `;
+    document.getElementById('fs-back').onclick = renderSetup;
+    document.getElementById('fs-refresh').onclick = openFindServerView;
+
+    const listEl = document.getElementById('fs-list');
+    try {
+      const rooms = await peerDirectory.fetchPublicRooms();
+      if (!document.getElementById('fs-list')) return;
+      if (!rooms || rooms.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align:center;margin:auto;">
+            <p style="color:var(--muted)">${t('no_servers_found', lang)}</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button id="fs-create" class="btn btn-primary">${t('create_server', lang)}</button>
+              <button id="fs-bots" class="btn">${t('practice_bots', lang)}</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('fs-create').onclick = openCreateServerView;
+        document.getElementById('fs-bots').onclick = () => launchMatch({ mode: state.mode, ruleset: loadSave().ruleset || 'normal', mapId: state.mapId, seed: 1337, online: false, ranked: false, oneShot: state.oneShot, difficulty: 'normal', botCount: 9 });
+        return;
+      }
+
+      listEl.innerHTML = rooms.map((r, i) => `
+        <button data-ridx="${i}" class="server-row">
+          <div>
+            <strong>${escHtml(r.name)}</strong>
+            <div style="font-size:12px;color:var(--muted)">
+              ${r.mode === 'sniper_shooter' ? t('mode_sniper', lang) : t('mode_arena', lang)} • ${t('map_' + (r.mapId || 'yard'), lang)} • ${(r.ruleset || 'normal').toUpperCase()}
+            </div>
+          </div>
+          <span class="btn btn-primary" style="min-height:40px;pointer-events:none;">${r.playerCount} / ${r.maxPlayers}</span>
+        </button>
+      `).join('');
+
+      listEl.querySelectorAll('[data-ridx]').forEach((btn) => {
+        btn.onclick = () => {
+          const r = rooms[Number(btn.getAttribute('data-ridx'))];
+          if (!r) return;
+          startMatchmaking('join_host', r.hostPeerId, r, partyMgr.isActive() ? partyMgr.code : null, true, r.code);
+        };
+      });
+    } catch (_) {
+      if (!document.getElementById('fs-list')) return;
+      showErrorCard(t('online_unavail', lang), openFindServerView);
+    }
+  };
+
+  const openCreateServerView = () => {
+    const fresh = loadSave();
+    const srv = {
+      name: `${fresh.nickname || 'Player'} Room`,
+      mode: state.mode,
+      mapId: state.mapId,
+      isPublic: true,
+      maxPlayers: 10,
+      oneShot: state.oneShot
+    };
+
+    const drawForm = () => {
+      screen.classList.remove('hidden');
+      screen.innerHTML = `
+        <header class="sub-topbar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button id="cs-back" class="btn">${t('back', lang)}</button>
+            <h2 style="margin:0">${t('create_server', lang)}</h2>
+          </div>
+        </header>
+        <div class="sub-body">
+          <div class="sub-scroll">
+            <div class="setting-row"><span>${t('server_name', lang)}</span>
+              <input id="cs-name" class="input-field" maxlength="20" value="${escHtml(srv.name)}" style="width:60%;">
+            </div>
+            <div class="setting-row"><span>${t('play_title', lang)}</span>
+              <select id="cs-mode" class="select-field" style="width:auto;">
+                <option value="arena_strike" ${srv.mode==='arena_strike'?'selected':''}>${t('mode_arena', lang)}</option>
+                <option value="sniper_shooter" ${srv.mode==='sniper_shooter'?'selected':''}>${t('mode_sniper', lang)}</option>
+              </select>
+            </div>
+            <div class="setting-row"><span>${t('map_label', lang)}</span>
+              <select id="cs-map" class="select-field" style="width:auto;">
+                ${maps.map((m) => `<option value="${m.id}" ${srv.mapId===m.id?'selected':''}>${t(m.nameKey, lang)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="setting-row"><span>${t('visibility_label', lang)}</span>
+              <div style="display:flex;gap:6px;">
+                <button id="cs-pub" class="btn ${srv.isPublic?'btn-primary':''}">${t('vis_public', lang)}</button>
+                <button id="cs-priv" class="btn ${!srv.isPublic?'btn-primary':''}">${t('vis_private', lang)}</button>
+              </div>
+            </div>
+            <div class="setting-row"><span>${t('max_players', lang)} (<span id="cs-max-lbl">${srv.maxPlayers}</span>)</span>
+              <input id="cs-max" type="range" min="2" max="10" value="${srv.maxPlayers}">
+            </div>
+            <div class="setting-row"><span>${t('oneshot_toggle', lang)}</span>
+              <input id="cs-one" type="checkbox" ${srv.oneShot?'checked':''}>
+            </div>
+          </div>
+          <div class="sub-scroll">
+            <h3 style="margin:0">${escHtml(srv.name)}</h3>
+            <p style="color:var(--muted);font-size:13px;">${srv.isPublic ? t('vis_public', lang) : t('vis_private', lang)} • ${t('map_' + srv.mapId, lang)} • ${srv.maxPlayers} ${t('players_label', lang)}</p>
+            <button id="cs-go" class="btn btn-primary" style="margin-top:auto;">${t('create_btn', lang)}</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('cs-back').onclick = renderSetup;
+      document.getElementById('cs-name').oninput = (e) => { srv.name = e.target.value; };
+      document.getElementById('cs-mode').onchange = (e) => { srv.mode = e.target.value; drawForm(); };
+      document.getElementById('cs-map').onchange = (e) => { srv.mapId = e.target.value; drawForm(); };
+      document.getElementById('cs-pub').onclick = () => { srv.isPublic = true; drawForm(); };
+      document.getElementById('cs-priv').onclick = () => { srv.isPublic = false; drawForm(); };
+      document.getElementById('cs-max').oninput = (e) => {
+        srv.maxPlayers = Number(e.target.value);
+        document.getElementById('cs-max-lbl').textContent = String(srv.maxPlayers);
+      };
+      document.getElementById('cs-one').onchange = (e) => { srv.oneShot = e.target.checked; };
+      document.getElementById('cs-go').onclick = () => {
+        const activeRuleset = loadSave().ruleset || 'normal';
+        startMatchmaking('create_server', '', {
+          ...srv,
+          ruleset: activeRuleset,
+          ranked: false,
+          shortGame: false,
+          partyId: partyMgr.isActive() ? partyMgr.code : null
+        }, partyMgr.isActive() ? partyMgr.code : null, true);
+      };
+    };
+
+    drawForm();
+  };
+
+  const joinByCodeFlow = async (rawCode, hintKind = null) => {
+    const clean = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clean) {
+      showErrorCard(t('room_not_found', lang), null);
+      return;
+    }
+
+    screen.classList.remove('hidden');
+    screen.innerHTML = `<div class="card-panel" style="margin:auto;text-align:center;"><h3>${t('lobby_title', lang)}</h3><p>${t('joining_label', lang)} (${escHtml(clean)})</p><button id="jc-cancel" class="btn">${t('cancel', lang)}</button></div>`;
+    let cancelled = false;
+    document.getElementById('jc-cancel').onclick = () => { cancelled = true; net.leave(); renderSetup(); };
+
+    const freshSave = loadSave();
+    const profile = { name: freshSave.nickname || 'Player', look: freshSave.character };
+
+    if (hintKind === 'party') {
+      try {
+        await partyMgr.joinParty(clean, profile);
+        if (!cancelled) openPartyView(false);
+      } catch (err) {
+        if (cancelled) return;
+        const key = err && err.message === 'party_full' ? 'party_full' : 'room_not_found';
+        showErrorCard(t(key, lang), () => joinByCodeFlow(clean, 'party'));
+      }
+      return;
+    }
+
+    // Try room first, and if unreachable (and not explicitly 'room' hint), try party code!
+    try {
+      await net.connect(profile);
+      await startMatchmaking('join_room', clean, { mode: state.mode, ruleset: freshSave.ruleset || 'normal', oneShot: state.oneShot }, null, true, '', true);
+    } catch (roomErr) {
+      if (cancelled) return;
+      if (roomErr && roomErr.message === 'room_full') {
+        showErrorCard(t('room_full', lang), () => joinByCodeFlow(clean, hintKind));
+        return;
+      }
+      if (hintKind !== 'room') {
+        try {
+          await partyMgr.joinParty(clean, profile);
+          if (!cancelled) openPartyView(false);
+          return;
+        } catch (partyErr) {
+          if (cancelled) return;
+          if (partyErr && partyErr.message === 'party_full') {
+            showErrorCard(t('party_full', lang), () => joinByCodeFlow(clean, 'party'));
+            return;
+          }
+        }
+      }
+      showErrorCard(t('room_not_found', lang), () => joinByCodeFlow(clean, hintKind));
+    }
   };
 
   const renderSetup = () => {
+    attachPartyListener();
     const activeRuleset = state.network === 'multi' && state.queueType === 'ranked' ? 'pro' : (loadSave().ruleset || 'normal');
     screen.classList.remove('hidden');
     screen.innerHTML = `
@@ -5565,11 +7364,11 @@ function showPlayMenu(onBack) {
       <div class="sub-body">
         <div class="sub-scroll">
           <div class="grid-2">
-            <button id="m-arena" class="ruleset-card ${state.mode === 'arena_strike' ? 'pro' : ''}" style="min-height:95px;">
+            <button id="m-arena" class="ruleset-card ${state.mode === 'arena_strike' ? 'pro' : ''}" style="min-height:92px;">
               <strong>${t('mode_arena', lang)}</strong>
               <span style="font-size:11px;color:var(--muted)">${t('mode_arena_desc', lang)}</span>
             </button>
-            <button id="m-sniper" class="ruleset-card ${state.mode === 'sniper_shooter' ? 'normal' : ''}" style="min-height:95px;">
+            <button id="m-sniper" class="ruleset-card ${state.mode === 'sniper_shooter' ? 'normal' : ''}" style="min-height:92px;">
               <strong>${t('mode_sniper', lang)}</strong>
               <span style="font-size:11px;color:var(--muted)">${t('mode_sniper_desc', lang)}</span>
             </button>
@@ -5592,7 +7391,7 @@ function showPlayMenu(onBack) {
         <div style="font-size:12px;color:#facc15;">🔒 ${t('rank_locked', lang)}</div>
         <div class="setting-row"><span>${t('difficulty', lang)}</span>
           <select id="sp-diff" class="select-field" style="width:auto;">
-            ${['easy','normal','hard','expert'].map((d) => `<option value="${d}" ${state.difficulty===d?'selected':''}>${t('diff_' + d, lang)}</option>`).join('')}
+            ${['easy','normal','hard'].map((d) => `<option value="${d}" ${(state.difficulty===d || (d==='hard' && state.difficulty==='expert'))?'selected':''}>${t('diff_' + d, lang)}</option>`).join('')}
           </select>
         </div>
         <div class="setting-row"><span>${t('map_label', lang)}</span>
@@ -5639,12 +7438,18 @@ function showPlayMenu(onBack) {
           ${state.mode === 'arena_strike' ? `<button data-q="short" class="btn ${state.queueType==='short'?'btn-primary':''}">${t('q_short', lang)}</button>` : ''}
         </div>
         <div class="setting-row"><span>${t('oneshot_toggle', lang)}</span><input id="mp-one" type="checkbox" ${state.oneShot?'checked':''}></div>
+        <button id="mp-party" class="btn ${partyMgr.isActive() ? 'btn-primary' : ''}">
+          ${partyMgr.isActive() ? `${t('open_party', lang)} (${partyMgr.members.length}/5)` : t('create_party', lang)}
+        </button>
       `;
       actHost.innerHTML = `
         <button id="mp-solo" class="btn btn-primary">${t('solo_queue', lang)}</button>
-        <button id="mp-priv" class="btn">${t('create_room', lang)}</button>
-        <div style="display:flex;gap:6px;">
-          <input id="mp-code" class="input-field" maxlength="6" placeholder="${t('enter_code', lang)}" style="margin:0;">
+        <div class="grid-2">
+          <button id="mp-find-srv" class="btn">${t('find_server', lang)}</button>
+          <button id="mp-create-srv" class="btn">${t('create_server', lang)}</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:auto;">
+          <input id="mp-code" class="input-field" maxlength="8" placeholder="${t('enter_code', lang)}" style="margin:0;text-transform:uppercase;">
           <button id="mp-join" class="btn">${t('join_room', lang)}</button>
         </div>
       `;
@@ -5652,21 +7457,32 @@ function showPlayMenu(onBack) {
         b.onclick = () => { state.queueType = b.getAttribute('data-q'); renderSetup(); };
       });
       document.getElementById('mp-one').onchange = (e) => { state.oneShot = e.target.checked; };
+      document.getElementById('mp-party').onclick = () => openPartyView(!partyMgr.isActive());
       document.getElementById('mp-solo').onclick = () => startMatchmaking('queue');
-      document.getElementById('mp-priv').onclick = () => startMatchmaking('private');
-      document.getElementById('mp-join').onclick = () => startMatchmaking('join', document.getElementById('mp-code').value);
+      document.getElementById('mp-find-srv').onclick = openFindServerView;
+      document.getElementById('mp-create-srv').onclick = openCreateServerView;
+      document.getElementById('mp-join').onclick = () => joinByCodeFlow(document.getElementById('mp-code').value);
     }
 
-    document.getElementById('pl-back').onclick = () => { audio.playClick(0.95); screen.classList.add('hidden'); onBack(); };
+    document.getElementById('pl-back').onclick = () => {
+      audio.playClick(0.95);
+      if (unsubParty) { unsubParty(); unsubParty = null; }
+      screen.classList.add('hidden');
+      onBack();
+    };
     document.getElementById('m-arena').onclick = () => { state.mode = 'arena_strike'; renderSetup(); };
     document.getElementById('m-sniper').onclick = () => { state.mode = 'sniper_shooter'; if (state.queueType === 'short') state.queueType = 'unranked'; renderSetup(); };
     document.getElementById('n-single').onclick = () => { state.network = 'single'; renderSetup(); };
     document.getElementById('n-multi').onclick = () => { state.network = 'multi'; renderSetup(); };
   };
 
-  const startMatchmaking = async (kind, roomCode = '') => {
-    const activeRuleset = state.queueType === 'ranked' ? 'pro' : (loadSave().ruleset || 'normal');
-    const qOpts = {
+  const startMatchmaking = async (kind, targetOrCode = '', customOpts = null, partyId = null, manualStart = false, displayCode = '', rethrowOnFail = false) => {
+    const freshSave = loadSave();
+    const activeRuleset = customOpts?.ruleset || (state.queueType === 'ranked' ? 'pro' : (freshSave.ruleset || 'normal'));
+    const qOpts = customOpts ? {
+      ...customOpts,
+      ruleset: activeRuleset
+    } : {
       mode: state.mode,
       ranked: state.queueType === 'ranked',
       shortGame: state.queueType === 'short',
@@ -5675,64 +7491,100 @@ function showPlayMenu(onBack) {
     };
 
     const showWaitScreen = (html) => {
+      screen.classList.remove('hidden');
       screen.innerHTML = `<div class="card-panel" style="margin:auto;text-align:center;">${html}</div>`;
     };
 
-    showWaitScreen(`<h3>${t('lobby_title', lang)} (${activeRuleset.toUpperCase()})</h3><p>Connecting...</p><button id="w-cancel" class="btn">${t('cancel', lang)}</button>`);
+    showWaitScreen(`<h3>${t('lobby_title', lang)} (${activeRuleset.toUpperCase()})</h3><p>${t('joining_label', lang)}</p><button id="w-cancel" class="btn">${t('cancel', lang)}</button>`);
     document.getElementById('w-cancel').onclick = () => { net.leave(); renderSetup(); };
 
     try {
-      const freshSave = loadSave();
-      await net.connect({ name: freshSave.nickname || 'noob123', look: freshSave.character });
+      await net.connect({ name: freshSave.nickname || 'Player', look: freshSave.character });
       let res;
-      if (kind === 'private') res = await net.createPrivateRoom(qOpts);
-      else if (kind === 'join') res = await net.joinPrivateRoom(roomCode, qOpts);
-      else res = await net.join(qOpts);
+      if (kind === 'create_server' || kind === 'party_private') {
+        res = await net.createServerRoom(qOpts);
+        if (kind === 'party_private' && partyMgr.isLeader) {
+          partyMgr.launchWithParty({ action: 'room', roomCode: res.code, queueOpts: res.roomConfig, partyId: partyMgr.code });
+        }
+      } else if (kind === 'join_room') {
+        res = await net.joinPrivateRoom(targetOrCode, qOpts, partyId);
+      } else if (kind === 'join_host') {
+        res = await net.joinByHostPeerId(targetOrCode, qOpts, displayCode, partyId);
+      } else if (kind === 'party_public') {
+        res = await net.join(qOpts, { partyId: partyMgr.code, partySize: partyMgr.members.length });
+        if (partyMgr.isLeader && res.hostId) {
+          partyMgr.launchWithParty({ action: 'host', hostPeerId: res.hostId, queueOpts: qOpts, partyId: partyMgr.code });
+        }
+      } else {
+        res = await net.join(qOpts);
+      }
 
+      const effCfg = { ...qOpts, ...(net.roomConfig || {}), ...(res.roomConfig || {}) };
+      const maxP = effCfg.maxPlayers || 10;
+      const lobbyCode = res.code || effCfg.code || '';
       let waitSec = 15;
       let startTimer = 0;
 
       const updateWaitUi = (players) => {
         const count = players.length;
-        const codeHtml = res.code ? `<div style="margin:8px 0;"><strong>Room Code: ${res.code}</strong> <button id="w-share" class="btn">${t('share_code', lang)}</button></div>` : '';
-        const msg = count < 2 ? t('waiting_players', lang) : `${t('starting_in', lang)} ${waitSec}s`;
+        const codeHtml = lobbyCode ? renderCodeActionsHtml(lobbyCode, t('lobby_code_label', lang), lang) : '';
+        const rosterHtml = players.map((pl) => `
+          <span style="padding:3px 8px;border-radius:8px;background:rgba(30,41,59,0.9);border:1px solid var(--panel-border);font-size:12px;">
+            ${escHtml(pl.name)}${effCfg.mode === 'arena_strike' ? ` (${pl.team === 'sun' ? t('team_sun', lang) : t('team_moon', lang)})` : ''}
+          </span>
+        `).join('');
+        const msg = manualStart
+          ? (net.isHost() ? t('host_wait_hint', lang) : t('waiting_players', lang))
+          : (count < 2 ? t('waiting_players', lang) : `${t('starting_in', lang)} ${waitSec}s`);
+
         showWaitScreen(`
-          <h3>${t('lobby_title', lang)} • ${activeRuleset.toUpperCase()}</h3>
-          <div style="font-size:24px;font-weight:800;margin:6px 0;">${count} / 10</div>
+          <h3>${escHtml(effCfg.name || t('lobby_title', lang))} • ${(effCfg.ruleset || activeRuleset).toUpperCase()}</h3>
+          <div style="font-size:22px;font-weight:800;margin:4px 0;">${count} / ${maxP}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${effCfg.mode === 'sniper_shooter' ? t('mode_sniper', lang) : t('mode_arena', lang)} • ${t('map_' + (effCfg.mapId || 'yard'), lang)}</div>
           ${codeHtml}
-          <p style="color:var(--muted)">${msg}</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0;">${rosterHtml}</div>
+          <p style="color:var(--muted);font-size:13px;">${msg}</p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
             <button id="w-cancel2" class="btn">${t('cancel', lang)}</button>
             <button id="w-bots" class="btn">${t('practice_bots', lang)}</button>
-            ${kind === 'queue' ? `<button id="w-inv" class="btn btn-primary">${t('create_room', lang)}</button>` : ''}
+            ${net.isHost() ? `<button id="w-start-now" class="btn btn-primary">${t('start_match', lang)}</button>` : ''}
           </div>
         `);
-        document.getElementById('w-cancel2').onclick = () => { clearInterval(startTimer); net.leave(); renderSetup(); };
+
+        if (lobbyCode) wireCodeButtons(lobbyCode, 'room', lang);
+        document.getElementById('w-cancel2').onclick = () => {
+          clearInterval(startTimer);
+          unsub();
+          net.leave();
+          if (partyMgr.isActive()) openPartyView();
+          else renderSetup();
+        };
         document.getElementById('w-bots').onclick = () => {
           clearInterval(startTimer);
+          unsub();
           net.leave();
-          launchMatch({ ...qOpts, mapId: 'yard', seed: 1337, online: false, ranked: false, difficulty: 'normal', botCount: 9 });
+          launchMatch({ ...effCfg, mapId: effCfg.mapId || 'yard', seed: 1337, online: false, ranked: false, difficulty: 'normal', botCount: 9 });
         };
-        if (document.getElementById('w-inv')) {
-          document.getElementById('w-inv').onclick = () => { clearInterval(startTimer); startMatchmaking('private'); };
-        }
-        if (document.getElementById('w-share')) {
-          document.getElementById('w-share').onclick = () => {
-            if (navigator.share) navigator.share({ title: 'Arena Strike', text: `Join room: ${res.code}` }).catch(() => {});
-            else navigator.clipboard?.writeText(res.code);
+        const startNowBtn = document.getElementById('w-start-now');
+        if (startNowBtn) {
+          startNowBtn.onclick = () => {
+            unsub();
+            beginMatchAsHost();
           };
         }
       };
 
       const beginMatchAsHost = () => {
-        const chosenMap = maps[Math.floor(Math.random() * maps.length)].id;
+        clearInterval(startTimer);
+        if (net.roomCode) peerDirectory.unregisterRoom(net.roomCode);
+        const chosenMap = effCfg.mapId || maps[Math.floor(Math.random() * maps.length)].id;
         const seed = Math.floor(Math.random() * 999999);
         const roster = net.getRoster().map((p) => ({ ...p, isLocal: p.id === net.myId, isBot: false }));
-        if (loadSave().settings.fillWithBots && roster.length < 10) {
+        if (loadSave().settings.fillWithBots && roster.length < maxP) {
           let botIdx = 1;
-          while (roster.length < 10) {
+          while (roster.length < maxP) {
             let team = `ffa_bot_${botIdx}`;
-            if (qOpts.mode === 'arena_strike') {
+            if (effCfg.mode === 'arena_strike') {
               const sunC = roster.filter((x) => x.team === 'sun').length;
               const moonC = roster.filter((x) => x.team === 'moon').length;
               team = sunC <= moonC ? 'sun' : 'moon';
@@ -5749,14 +7601,14 @@ function showPlayMenu(onBack) {
           }
         }
         net.send({ type: 'start', mapId: chosenMap, seed, roster });
-        run3sCountdown({ ...qOpts, mapId: chosenMap, seed, online: true, players: roster });
+        run3sCountdown({ ...effCfg, mapId: chosenMap, seed, online: true, players: roster });
       };
 
       const run3sCountdown = (cfg) => {
         clearInterval(startTimer);
         let cd = 3;
         const tickCd = () => {
-          showWaitScreen(`<h2>${t('starting_in', lang)} ${cd}...</h2><p>${cfg.ruleset.toUpperCase()} • ${t('map_' + cfg.mapId, lang)}</p>`);
+          showWaitScreen(`<h2>${t('starting_in', lang)} ${cd}...</h2><p>${(cfg.ruleset || 'normal').toUpperCase()} • ${t('map_' + (cfg.mapId || 'yard'), lang)}</p>`);
           if (cd <= 0) {
             clearInterval(cdTimer);
             launchMatch(cfg);
@@ -5770,44 +7622,47 @@ function showPlayMenu(onBack) {
       const unsub = net.onLobbyUpdate((evt) => {
         if (evt.type === 'roster') {
           updateWaitUi(evt.players);
-          if (evt.players.length >= 10 && net.isHost()) beginMatchAsHost();
+          if (!manualStart && evt.players.length >= maxP && net.isHost()) {
+            unsub();
+            beginMatchAsHost();
+          }
         } else if (evt.type === 'start') {
           unsub();
           const roster = evt.payload.roster.map((p) => ({ ...p, isLocal: p.id === net.myId }));
-          run3sCountdown({ ...qOpts, mapId: evt.payload.mapId, seed: evt.payload.seed, online: true, players: roster });
+          run3sCountdown({ ...effCfg, mapId: evt.payload.mapId, seed: evt.payload.seed, online: true, players: roster });
         }
       });
 
       updateWaitUi(net.getRoster());
-      startTimer = setInterval(() => {
-        const r = net.getRoster();
-        if (r.length >= 2) {
-          waitSec--;
-          updateWaitUi(r);
-          if (waitSec <= 0 && net.isHost()) {
-            unsub();
-            beginMatchAsHost();
+      if (!manualStart) {
+        startTimer = setInterval(() => {
+          const r = net.getRoster();
+          if (r.length >= 2) {
+            waitSec--;
+            updateWaitUi(r);
+            if (waitSec <= 0 && net.isHost()) {
+              unsub();
+              beginMatchAsHost();
+            }
           }
-        }
-      }, 1000);
-    } catch (_) {
-      showWaitScreen(`
-        <h3>${t('online_unavail', lang)}</h3>
-        <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;">
-          <button id="o-back" class="btn">${t('back', lang)}</button>
-          <button id="o-retry" class="btn btn-primary">${t('retry', lang)}</button>
-          <button id="o-bots" class="btn">${t('practice_bots', lang)}</button>
-        </div>
-      `);
-      document.getElementById('o-back').onclick = renderSetup;
-      document.getElementById('o-retry').onclick = () => startMatchmaking(kind, roomCode);
-      document.getElementById('o-bots').onclick = () => {
-        launchMatch({ ...qOpts, mapId: 'yard', seed: 1337, online: false, ranked: false, difficulty: 'normal', botCount: 9 });
-      };
+        }, 1000);
+      }
+    } catch (err) {
+      if (rethrowOnFail && err && (err.message === 'room_not_found' || err.message === 'room_full')) {
+        throw err;
+      }
+      const errMsg = err && err.message === 'room_full' ? t('room_full', lang)
+        : err && err.message === 'room_not_found' ? t('room_not_found', lang)
+        : t('online_unavail', lang);
+      showErrorCard(errMsg, () => startMatchmaking(kind, targetOrCode, customOpts, partyId, manualStart, displayCode), qOpts);
     }
   };
 
-  renderSetup();
+  if (initialInvite && initialInvite.code) {
+    joinByCodeFlow(initialInvite.code, initialInvite.kind);
+  } else {
+    renderSetup();
+  }
 }
 
 // ===== src/ui/mainMenu.js =====
@@ -5815,6 +7670,24 @@ function showPlayMenu(onBack) {
 
 let activePreview = null;
 let pwaInstallReady = false;
+let pendingInvite = null;
+
+function consumeUrlInvite() {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const party = sp.get('party');
+    const room = sp.get('room');
+    if (party) {
+      window.history?.replaceState?.(null, '', window.location.pathname);
+      return { kind: 'party', code: party };
+    }
+    if (room) {
+      window.history?.replaceState?.(null, '', window.location.pathname);
+      return { kind: 'room', code: room };
+    }
+  } catch (_) {}
+  return null;
+}
 
 window.addEventListener('installable', () => {
   pwaInstallReady = true;
@@ -5917,18 +7790,30 @@ function showMainMenu(onReplayTutorial) {
   document.getElementById('nav-weapons').onclick = () => leaveTo(showWeaponsScreen);
   document.getElementById('nav-settings').onclick = () => leaveTo(showSettingsScreen);
   document.getElementById('nav-stats').onclick = () => leaveTo(showStatsScreen);
+
+  if (pendingInvite) {
+    const inv = pendingInvite;
+    pendingInvite = null;
+    leaveTo((onBackFn) => showPlayMenu(onBackFn, inv));
+  }
 }
 
 // ===== src/main.js =====
 // Arena Strike entry point (Phases 0-6).
 
 function boot() {
+  pendingInvite = consumeUrlInvite();
   const save = loadSave();
   applyLanguage(save.language);
   applyTheme(save.settings.theme, save.settings.menuBg);
   audio.attachUnlock();
   audio.setVolumes(save.settings);
   initViewport(() => loadSave().settings.hudScale);
+
+  window.addEventListener('beforeunload', () => {
+    peerDirectory.releaseIfOwned();
+    partyMgr.leaveParty();
+  });
 
   const openMenu = () => {
     showMainMenu(() => {
