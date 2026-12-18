@@ -179,39 +179,6 @@ const WEAPONS = {
     falloff: { start: 8, end: 20, minMult: 0.22 },
     silhouette: 'shotgun_drum'
   },
-  oak: {
-    id: 'oak', name: 'Oak', category: 'rifle', slot: 1,
-    price: 1800, fireMode: 'burst3', magSize: 30, reserve: 90,
-    damage: { head: 120, body: 30, leg: 24 },
-    fireInterval: 0.38, burstGap: 0.065, reloadTime: 2.2, equipTime: 0.8, moveSpeedMult: 0.91,
-    penetration: 0.5, scopeZooms: [1.0, 1.35], killBonus: 0,
-    spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
-    recoil: { pitch: 1.35, yaw: 0.5, recovery: 8 },
-    falloff: { start: 32, end: 70, minMult: 0.78 },
-    silhouette: 'rifle_burst'
-  },
-  kestrel: {
-    id: 'kestrel', name: 'Kestrel', category: 'rifle', slot: 1,
-    price: 2100, fireMode: 'auto', magSize: 25, reserve: 75,
-    damage: { head: 145, body: 38, leg: 30 },
-    fireInterval: 0.105, reloadTime: 2.3, equipTime: 0.8, moveSpeedMult: 0.90,
-    penetration: 0.5, scopeZooms: [1.0, 1.25], killBonus: 0,
-    spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
-    recoil: { pitch: 1.75, yaw: 0.7, recovery: 7.5 },
-    falloff: { start: 35, end: 75, minMult: 0.8 },
-    silhouette: 'rifle_heavy'
-  },
-  falcon: {
-    id: 'falcon', name: 'Falcon', category: 'rifle', slot: 1,
-    price: 2800, fireMode: 'auto', magSize: 30, reserve: 90,
-    damage: { head: 140, body: 35, leg: 28 },
-    fireInterval: 0.095, reloadTime: 2.2, equipTime: 0.8, moveSpeedMult: 0.91,
-    penetration: 0.5, scopeZooms: [1.0, 1.4], killBonus: 0,
-    spread: { still: 0, walk: 0.4, run: 4.0, air: 7.0 },
-    recoil: { pitch: 1.3, yaw: 0.45, recovery: 8.5 },
-    falloff: { start: 45, end: 90, minMult: 0.88 },
-    silhouette: 'rifle_precision'
-  },
   arenful: {
     id: 'arenful', name: 'Arenful', category: 'rifle', slot: 1,
     price: 2900, fireMode: 'auto', magSize: 25, reserve: 75,
@@ -223,38 +190,16 @@ const WEAPONS = {
     falloff: { start: 35, end: 75, minMult: 0.8 },
     silhouette: 'rifle_arenful'
   },
-  longeye: {
-    id: 'longeye', name: 'Longeye', category: 'sniper', slot: 1,
-    price: 1000, fireMode: 'bolt', magSize: 5, reserve: 20,
-    damage: { head: 190, body: 95, leg: 75 },
-    fireInterval: 1.5, reloadTime: 2.5, moveSpeedMult: 0.88,
-    penetration: 0.5, scopeZooms: [1.0, 2.5, 4.5], killBonus: 100,
-    spread: { still: 0, walk: 0.4, run: 8.0, air: 12.0 },
-    recoil: { pitch: 5.0, yaw: 0.6, recovery: 5 },
-    falloff: { start: 70, end: 130, minMult: 0.92 },
-    silhouette: 'sniper_light'
-  },
   skyline: {
     id: 'skyline', name: 'Skyline', category: 'sniper', slot: 1,
     price: 4300, fireMode: 'bolt', magSize: 5, reserve: 15,
-    damage: { head: 250, body: 140, leg: 100 },
+    damage: { head: 350, body: 250, leg: 230 },
     fireInterval: 1.5, reloadTime: 2.9, moveSpeedMult: 0.80,
     penetration: 0.5, scopeZooms: [1.0, 2.5, 5.0], killBonus: 100,
     spread: { still: 0, walk: 0.4, run: 8.0, air: 12.0 },
     recoil: { pitch: 6.5, yaw: 0.8, recovery: 4.5 },
     falloff: { start: 85, end: 150, minMult: 0.95 },
     silhouette: 'sniper_heavy'
-  },
-  vanguard_sniper: {
-    id: 'vanguard_sniper', name: 'Vanguard SR', category: 'sniper', slot: 1,
-    price: 0, modeOnly: 'sniper_shooter', fireMode: 'bolt', magSize: 5, reserve: 999,
-    damage: { head: 200, body: 80, leg: 60 },
-    fireInterval: 1.5, reloadTime: 2.2, moveSpeedMult: 0.90,
-    penetration: 0.5, scopeZooms: [1.0, 2.5, 5.0], killBonus: 0,
-    spread: { still: 0, walk: 0.4, run: 8.0, air: 12.0 },
-    recoil: { pitch: 5.2, yaw: 0.5, recovery: 5 },
-    falloff: { start: 90, end: 160, minMult: 1.0 },
-    silhouette: 'sniper_light'
   },
   rumble: {
     id: 'rumble', name: 'Rumble', category: 'mg', slot: 1,
@@ -860,7 +805,7 @@ function createDefaultSave() {
     nickname: '',
     ruleset: null,
     language: 'en',
-    equippedPrimary: 'kestrel',
+    equippedPrimary: 'arenful',
     equippedSidearm: 'pop',
     seenTips: {},
     character: {
@@ -963,6 +908,8 @@ function loadSave() {
   } catch (err) {
     console.warn('Save parse failed:', err);
   }
+  if (!WEAPONS[base.equippedPrimary]) base.equippedPrimary = 'arenful';
+  if (!WEAPONS[base.equippedSidearm]) base.equippedSidearm = 'pop';
   cachedSave = base;
   return cachedSave;
 }
@@ -1233,15 +1180,10 @@ class AudioEngine {
       pump:    { dur: 0.24, rate: 0.76, freq: 560,  q: 0.75,oscType: 'triangle', fStart: 175, fEnd: 38, oscDur: 0.14, oscGain: 0.92, gain: 1.08 },
       // Rifles
       rifle:   { dur: 0.16, rate: 1.04, freq: 960,  q: 1.0, oscType: 'sawtooth', fStart: 215, fEnd: 52, oscDur: 0.09, oscGain: 0.72, gain: 0.95 },
-      oak:     { dur: 0.145,rate: 1.12, freq: 1080, q: 1.1, oscType: 'triangle', fStart: 235, fEnd: 58, oscDur: 0.08, oscGain: 0.68, gain: 0.92 },
-      kestrel: { dur: 0.18, rate: 0.92, freq: 820,  q: 0.95,oscType: 'sawtooth', fStart: 190, fEnd: 46, oscDur: 0.10, oscGain: 0.80, gain: 1.02 },
-      falcon:  { dur: 0.155,rate: 1.08, freq: 1020, q: 1.1, oscType: 'triangle', fStart: 225, fEnd: 55, oscDur: 0.085, oscGain: 0.72, gain: 0.96 },
       arenful: { dur: 0.185,rate: 0.96, freq: 890,  q: 1.08,oscType: 'sawtooth', fStart: 205, fEnd: 44, oscDur: 0.115, oscGain: 0.88, gain: 1.08 },
       // Snipers
       sniper:  { dur: 0.36, rate: 0.64, freq: 380,  q: 0.65,oscType: 'sawtooth', fStart: 140, fEnd: 28, oscDur: 0.20, oscGain: 1.05, gain: 1.22 },
-      longeye: { dur: 0.32, rate: 0.70, freq: 440,  q: 0.7, oscType: 'sawtooth', fStart: 158, fEnd: 34, oscDur: 0.17, oscGain: 0.98, gain: 1.15 },
       skyline: { dur: 0.40, rate: 0.56, freq: 340,  q: 0.6, oscType: 'sawtooth', fStart: 125, fEnd: 24, oscDur: 0.22, oscGain: 1.12, gain: 1.25 },
-      vanguard_sniper: { dur: 0.36, rate: 0.62, freq: 390, q: 0.65, oscType: 'sawtooth', fStart: 142, fEnd: 29, oscDur: 0.20, oscGain: 1.05, gain: 1.20 },
       // Machine guns
       mg:      { dur: 0.17, rate: 0.88, freq: 720,  q: 0.85,oscType: 'square',   fStart: 175, fEnd: 44, oscDur: 0.095, oscGain: 0.78, gain: 0.98 },
       rumble:  { dur: 0.165,rate: 0.92, freq: 760,  q: 0.9, oscType: 'square',   fStart: 182, fEnd: 46, oscDur: 0.09, oscGain: 0.75, gain: 0.96 },
@@ -1382,7 +1324,7 @@ class AudioEngine {
       osc.stop(now + 0.35);
       return;
     }
-    const isSniper = weaponId === 'skyline' || weaponId === 'longeye' || weaponId === 'vanguard_sniper';
+    const isSniper = weaponId === 'skyline';
     osc.type = isSniper ? 'sawtooth' : 'triangle';
     osc.frequency.setValueAtTime(isSniper ? 260 : 380, now);
     osc.frequency.setValueAtTime(isSniper ? 520 : 720, now + 0.19);
@@ -1897,7 +1839,7 @@ function buildWeaponMesh(THREE, weapon, skinCfg = null) {
     return m;
   };
 
-  const sil = weapon.silhouette || 'rifle_heavy';
+  const sil = weapon.silhouette || 'rifle_arenful';
 
   if (sil === 'knife') {
     add(new THREE.BoxGeometry(0.025, 0.032, 0.13), matDark, 0, 0, 0);
@@ -1953,7 +1895,7 @@ function buildWeaponMesh(THREE, weapon, skinCfg = null) {
     add(new THREE.BoxGeometry(0.055, 0.11, 0.22), matDark, 0, -0.01, -0.24);
     add(new THREE.BoxGeometry(0.025, 0.05, 0.16), matEdge, 0, 0.10, 0.14); // carry handle
     if (heavy) add(new THREE.BoxGeometry(0.12, 0.03, 0.18), matDark, 0, -0.05, 0.42);
-  } else if (sil === 'rifle_arenful') {
+  } else {
     // Arenful: original matte black assault rifle, thin orange accent, long barrel, slightly curved mag
     const matOrange = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.42, metalness: 0.3 });
     add(new THREE.BoxGeometry(0.062, 0.105, 0.42), matPrimary, 0, 0.008, 0.08);
@@ -1986,16 +1928,6 @@ function buildWeaponMesh(THREE, weapon, skinCfg = null) {
     add(new THREE.BoxGeometry(0.034, 0.095, 0.046), matDark, 0, -0.082, -0.05, 0.24, 0, 0);
     add(new THREE.BoxGeometry(0.018, 0.022, 0.04), matDark, 0, 0.072, -0.06);
     add(new THREE.BoxGeometry(0.014, 0.022, 0.025), matOrange, 0, 0.072, 0.48);
-  } else {
-    // Rifles (Oak, Kestrel, Falcon)
-    const longBarrel = sil === 'rifle_precision';
-    add(new THREE.BoxGeometry(0.06, 0.10, 0.44), matPrimary, 0, 0.005, 0.09);
-    add(new THREE.BoxGeometry(0.052, 0.075, 0.24), matEdge, 0, 0.01, 0.34);
-    add(new THREE.CylinderGeometry(0.015, 0.015, longBarrel ? 0.34 : 0.24, 6), matDark, 0, 0.02, longBarrel ? 0.58 : 0.52, Math.PI / 2);
-    add(new THREE.BoxGeometry(0.036, 0.17, 0.068), matDark, 0, -0.11, 0.13, 0.22, 0, 0, 'mag');
-    add(new THREE.BoxGeometry(0.042, 0.095, 0.22), matDark, 0, -0.015, -0.21);
-    add(new THREE.BoxGeometry(0.034, 0.09, 0.045), matDark, 0, -0.08, -0.04, 0.22, 0, 0);
-    add(new THREE.BoxGeometry(0.024, 0.024, 0.06), matEdge, 0, 0.07, 0.08);
   }
 
   // Optional cosmetic accessories
@@ -2141,7 +2073,7 @@ function buildCharacterModel(THREE, charLook, options = {}) {
   }
 
   // Equipped weapon
-  const weaponDef = WEAPONS[options.weaponId || 'kestrel'] || WEAPONS.kestrel;
+  const weaponDef = WEAPONS[options.weaponId || 'arenful'] || WEAPONS.arenful;
   const gun = buildWeaponMesh(THREE, weaponDef, options.weaponConfig || null);
   gun.position.set(0.18, 1.05, 0.32);
   gun.name = 'heldWeapon';
@@ -2749,11 +2681,6 @@ function applyDamageToTarget(target, dmg, zone, mode, ruleset, oneShot) {
   }
 
   let nextHp = target.hp - remaining;
-
-  // Sniper Shooter + Pro rule: body/leg shots never kill and stop at min 30 HP
-  if (!oneShot && mode === 'sniper_shooter' && ruleset === 'pro' && zone !== 'head') {
-    nextHp = Math.max(30, nextHp);
-  }
 
   target.hp = Math.max(0, nextHp);
   target.lastDamagedAt = performance.now();
@@ -3573,7 +3500,7 @@ function botBuyLoadout(bot) {
     }
     return;
   }
-  const prefs = ['arenful', 'falcon', 'kestrel', 'oak', 'buzz', 'zip', 'thunder'];
+  const prefs = ['arenful', 'skyline', 'buzz', 'zip', 'thunder'];
   for (let i = 0; i < prefs.length; i++) {
     const w = WEAPONS[prefs[i]];
     if (bot.money >= w.price) {
@@ -4844,7 +4771,7 @@ class MatchEngine {
   initActors() {
     const isSniper = this.config.mode === 'sniper_shooter';
     const maxHp = isSniper ? 150 : 100;
-    const defaultPrim = isSniper ? 'vanguard_sniper' : null;
+    const defaultPrim = isSniper ? 'skyline' : null;
     const roster = this.config.players && this.config.players.length > 0
       ? this.config.players
       : this.buildOfflineRoster();
@@ -4991,8 +4918,9 @@ class MatchEngine {
   resetActorAmmo(actor) {
     const pW = actor.primaryId ? WEAPONS[actor.primaryId] : null;
     const sW = actor.sidearmId ? WEAPONS[actor.sidearmId] : null;
+    const isSniperMode = this.config.mode === 'sniper_shooter';
     actor.slotAmmo = {
-      1: pW ? { mag: pW.magSize, reserve: pW.reserve } : { mag: 0, reserve: 0 },
+      1: pW ? { mag: pW.magSize, reserve: isSniperMode ? 999 : pW.reserve } : { mag: 0, reserve: 0 },
       2: sW ? { mag: sW.magSize, reserve: sW.reserve } : { mag: 0, reserve: 0 },
       3: { mag: 0, reserve: 0 }
     };
@@ -6137,7 +6065,7 @@ class MenuPreview {
     this.container = container;
     this.save = save;
     this.mode = mode; // 'character' | 'weapon'
-    this.weaponId = save.equippedPrimary || 'kestrel';
+    this.weaponId = save.equippedPrimary || 'arenful';
     this.rafId = 0;
     this.lastFrame = 0;
     this.renderer = null;
@@ -6218,10 +6146,10 @@ class MenuPreview {
     if (this.group) this.scene.remove(this.group);
 
     if (this.mode === 'weapon') {
-      const wDef = WEAPONS[weaponId] || WEAPONS.kestrel;
+      const wDef = WEAPONS[weaponId] || WEAPONS.arenful;
       this.group = buildWeaponMesh(this.THREE, wDef, getWeaponConfig(this.save, wDef.id));
     } else {
-      const wid = this.save.equippedPrimary || 'kestrel';
+      const wid = WEAPONS[this.save.equippedPrimary] ? this.save.equippedPrimary : 'arenful';
       this.group = buildCharacterModel(this.THREE, this.save.character, {
         team: 'sun',
         weaponId: wid,
@@ -6436,7 +6364,7 @@ function showWeaponsScreen(onBack) {
   const save = loadSave();
   const lang = save.language;
   const list = Object.values(WEAPONS);
-  let selectedId = save.equippedPrimary || 'kestrel';
+  let selectedId = WEAPONS[save.equippedPrimary] ? save.equippedPrimary : 'arenful';
   let activeTab = 'skin';
   let preview = null;
 
@@ -6450,7 +6378,7 @@ function showWeaponsScreen(onBack) {
 
   const render = () => {
     const s = loadSave();
-    const w = WEAPONS[selectedId] || WEAPONS.kestrel;
+    const w = WEAPONS[selectedId] || WEAPONS.arenful;
     const cfg = getWeaponConfig(s, w.id);
     screen.classList.remove('hidden');
 
